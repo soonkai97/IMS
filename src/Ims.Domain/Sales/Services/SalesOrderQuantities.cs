@@ -35,4 +35,14 @@ public static class SalesOrderQuantities
         }
         return over;
     }
+
+    /// <summary>
+    /// True when nothing is left to deliver on any line once what the Posted deliveries took out AND this delivery's lines are counted (plan D7): the order is done. The measure is the same as the over-delivery
+    /// check (the order line's own unit), and a line delivered beyond its quantity counts as done because the remainder never goes below zero.
+    /// </summary>
+    public static bool IsFullyDelivered(IReadOnlyList<SalesOrderLine> orderLines, IReadOnlyDictionary<int, DeliveredQuantity> delivered, IEnumerable<DeliveryQuantity> deliveryLines)
+    {
+        var thisDelivery = deliveryLines.ToList();
+        return orderLines.All(line => Remaining(line.Qty, delivered.GetValueOrDefault(line.LineNo).Qty + thisDelivery.Where(q => q.LineNo == line.LineNo).Sum(q => q.Qty)) == 0m);
+    }
 }

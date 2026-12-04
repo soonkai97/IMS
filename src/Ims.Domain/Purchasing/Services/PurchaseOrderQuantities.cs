@@ -32,4 +32,11 @@ public static class PurchaseOrderQuantities
         }
         return over;
     }
+
+    /// <summary>True when nothing is left to receive on any line once what the Posted receipts brought in AND this receipt's lines are counted, in base units, the unit the ledger uses (plan D5): the order is done.</summary>
+    public static bool IsFullyReceived(IReadOnlyList<PurchaseOrderLine> orderLines, IReadOnlyDictionary<int, ReceivedQuantity> received, IEnumerable<ReceiptQuantity> receiptLines)
+    {
+        var thisReceipt = receiptLines.ToList();
+        return orderLines.All(line => Remaining(line.BaseQty, received.GetValueOrDefault(line.LineNo).BaseQty + thisReceipt.Where(q => q.LineNo == line.LineNo).Sum(q => q.BaseQty)) == 0m);
+    }
 }

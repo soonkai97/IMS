@@ -28,6 +28,41 @@ public class PostingEngineTests
         Assert.All(ctx.Entries, e => Assert.True(e.QtyDelta > 0));
     }
 
+    // ----- Post: the Posted event (DDD-17) -----
+    [Fact]
+    public void Post_RaisesPostedOnce_WithoutAnOverride_WhenEveryLineHadStock()
+    {
+        var doc = NewIssue(2, (P(1), 3m)).Submitted();
+        doc.ClearDomainEvents();
+
+        _engine.Post(doc, Balances(NewBalance(1, 10m, 2m)), NewContext(doc));
+
+        Assert.Equal(new StockDocumentPosted(doc.No, DocumentStatus.Submitted, DocumentStatus.Posted, OverrideUsed: false, DocumentLink.None), Assert.IsType<StockDocumentPosted>(Assert.Single(doc.DomainEvents)));
+    }
+
+    [Fact]
+    public void Post_PassesTheOverrideTheStrategyUsedToThePostedEvent()
+    {
+        var doc = NewIssue(2, (P(1), 8m)).ApprovedWithOverride("customer collecting today");
+        doc.ClearDomainEvents();
+
+        _engine.Post(doc, Balances(NewBalance(1, 3m, 2m)), NewContext(doc, allowNegative: true, canOverride: true));
+
+        var posted = Assert.IsType<StockDocumentPosted>(Assert.Single(doc.DomainEvents));
+        Assert.Equal((DocumentStatus.Approved, DocumentStatus.Posted, true), (posted.StatusBefore, posted.StatusAfter, posted.OverrideUsed));
+    }
+
+    [Fact]
+    public void Post_ThatIsRefusedByAStrategy_RaisesNothing()
+    {
+        var doc = NewIssue(2, (P(1), 8m)).Submitted();
+        doc.ClearDomainEvents();
+
+        Assert.Throws<InsufficientStockException>(() => _engine.Post(doc, Balances(NewBalance(1, 3m, 2m)), NewContext(doc)));
+
+        Assert.Empty(doc.DomainEvents);
+    }
+
     [Fact]
     public void Post_AppliesLinesInAscendingProductIdOrder()
     {

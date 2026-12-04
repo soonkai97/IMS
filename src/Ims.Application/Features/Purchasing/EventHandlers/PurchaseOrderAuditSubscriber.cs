@@ -8,8 +8,8 @@ namespace Ims.Application.Features.Purchasing;
 /// <see cref="AuditFields"/> tag on the amount (so the scrubber still withholds it from a caller without <c>cost.view</c>), and the actor and the time are read from the current user and the clock at this moment, as
 /// <c>AuditTrail.Record</c> does.
 /// <para>
-/// Not here: the row for an order that posting closes as fully received, which <c>LinkedReceiptPosting</c> still writes itself, in its place before the receipt's own Posted row (it moves with DDD-17). The event of
-/// that close is skipped below, or the row would be written twice.
+/// The close of an order by posting (kind Received) is here too since DDD-17: the order raises it before the receipt raises its own posting, so its row keeps its place before the receipt's Posted row, and it prints the
+/// receipt where a close short prints the reason.
 /// </para>
 /// </summary>
 public sealed class PurchaseOrderAuditSubscriber(IAuditTrail audit) : IAppService,
@@ -67,9 +67,11 @@ public sealed class PurchaseOrderAuditSubscriber(IAuditTrail audit) : IAppServic
 
     public Task HandleAsync(PurchaseOrderClosed domainEvent, CancellationToken ct)
     {
-        // Posting the last receipt closes the order as Received and LinkedReceiptPosting writes that row itself, in its place in the order of the rows (before the receipt's own Posted row). Until DDD-17 moves it
-        // here, handling that event as well would write the row twice.
-        if (domainEvent.Kind == PurchaseOrderCloseKind.Received) return Task.CompletedTask;
+        if (domainEvent.Kind == PurchaseOrderCloseKind.Received)
+        {
+            audit.Record(AuditActions.PurchaseOrderClosed, AuditEntities.PurchaseOrder, domainEvent.No, new { Status = domainEvent.StatusBefore }, new { Status = domainEvent.StatusAfter, CloseKind = domainEvent.Kind, Receipt = domainEvent.Receipt });
+            return Task.CompletedTask;
+        }
 
         audit.Record(AuditActions.PurchaseOrderClosed, AuditEntities.PurchaseOrder, domainEvent.No, new { Status = domainEvent.StatusBefore }, new { Status = domainEvent.StatusAfter, CloseKind = domainEvent.Kind, domainEvent.Reason });
         return Task.CompletedTask;

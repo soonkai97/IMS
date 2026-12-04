@@ -4,7 +4,7 @@ namespace Ims.Application.Features.Documents;
 /// <summary>BR-02: a reversal writes opposite ledger entries linked to the original document; nothing is edited or deleted.</summary>
 public sealed class ReverseDocumentHandler(IRepository<StockDocument> documents, IRepository<StockLedgerEntry> ledger, IReadRepository<Product> products,
     IBalanceLoader balances, IPostingEngine engine, ISystemSettings settings, IDocumentAccess access, IDocumentReader reader, IDocumentVersion version,
-    ITransactionLocker locker, ICurrentUser current, IClock clock, IUnitOfWork uow, IAuditTrail audit) : ICommandHandler<ReverseDocumentCommand, DocumentDto>
+    ITransactionLocker locker, ICurrentUser current, IClock clock, IUnitOfWork uow) : ICommandHandler<ReverseDocumentCommand, DocumentDto>
 {
     public async Task<DocumentDto> HandleAsync(ReverseDocumentCommand cmd, CancellationToken ct)
     {
@@ -40,7 +40,6 @@ public sealed class ReverseDocumentHandler(IRepository<StockDocument> documents,
             engine.Reverse(doc, documentBalances, ctx);
 
             ledger.AddRange(ctx.Entries);
-            audit.Record(AuditActions.DocumentReversed, AuditEntities.StockDocument, doc.No, new { Status = DocumentStatus.Posted }, new { doc.Status, Reason = doc.ReversalReason });
             await uow.SaveChangesAsync(ct);
             return doc.Id;
         }, ct);

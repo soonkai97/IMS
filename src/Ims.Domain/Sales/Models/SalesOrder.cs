@@ -238,6 +238,25 @@ public sealed class SalesOrder : AggregateRoot
         MarkClosed(SalesOrderCloseKind.Delivered, null, deliveryNo, userId, utcNow);
     }
 
+    /// <summary>
+    /// What a delivery asks too much of, from what the Posted deliveries already took out (read under the order's lock): the policy of <see cref="SalesOrderQuantities"/> over this order's lines. The caller refuses
+    /// with the sentence of its own.
+    /// </summary>
+    public IReadOnlyList<OverDelivery> OverDeliveries(IReadOnlyDictionary<int, DeliveredQuantity> delivered, IEnumerable<DeliveryQuantity> thisDelivery) =>
+        SalesOrderQuantities.OverDeliveries(Lines, delivered, thisDelivery);
+
+    /// <summary>
+    /// Called by posting for a delivery created from this order, in its transaction and under the order's lock: when the Posted deliveries (<paramref name="delivered"/>) and this one (<paramref name="thisDelivery"/>)
+    /// leave nothing to deliver, closes the order as delivered (<see cref="CloseDelivered"/>, which raises <see cref="SalesOrderClosed"/>) and returns true; otherwise changes and raises nothing and returns false.
+    /// An order that is not Approved refuses, as <see cref="CloseDelivered"/> does.
+    /// </summary>
+    public bool CloseIfFullyDelivered(IReadOnlyDictionary<int, DeliveredQuantity> delivered, IReadOnlyCollection<DeliveryQuantity> thisDelivery, int userId, string deliveryNo, DateTime utcNow)
+    {
+        if (!SalesOrderQuantities.IsFullyDelivered(Lines, delivered, thisDelivery)) return false;
+        CloseDelivered(userId, deliveryNo, utcNow);
+        return true;
+    }
+
     /// <summary>Closes an Approved order short: what is still to go out will not go. It needs a reason (at least <see cref="Limits.ReasonMinLength"/> characters once trimmed). Deliveries already posted stay; the handler refuses while one is still open.</summary>
     public void CloseShort(string? reason, int userId, DateTime utcNow)
     {

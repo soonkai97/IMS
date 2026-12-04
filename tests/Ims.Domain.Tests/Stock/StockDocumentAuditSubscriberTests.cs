@@ -9,9 +9,9 @@ using static Ims.Domain.Tests.TestData;
 namespace Ims.Domain.Tests.Stock;
 
 /// <summary>
-/// DDD-16: <see cref="StockDocumentAuditSubscriber"/> turns each of the six stock-document events into the audit row the handlers wrote before (docs/architecture/ddd-roadmap.md 2.4, 2.5). It reads only the facts the
+/// DDD-16: <see cref="StockDocumentAuditSubscriber"/> turns each of the eight stock-document events into the audit row the handlers wrote before (docs/architecture/ddd-roadmap.md 2.4, 2.5). It reads only the facts the
 /// event carries. The rows go through the real <see cref="AuditTrail"/>, so what is compared is the exact row: action, entity type, entity id, actor, time and the raw JSON of Before and After (key order, enum names,
-/// nulls and the scale of an amount included). <c>StockDocumentAuditRowsTests</c> (Api) proves the same rows through the whole stack. Posting and reversal are not here: they stay explicit until DDD-17.
+/// nulls and the scale of an amount included). <c>StockDocumentAuditRowsTests</c> (Api) proves the same rows through the whole stack. Posting and reversal (DDD-17) are here too.
 /// </summary>
 public class StockDocumentAuditSubscriberTests
 {
@@ -149,6 +149,34 @@ public class StockDocumentAuditSubscriberTests
         var rows = await HandleAsync(new StockDocumentCancelled(No, before, DocumentStatus.Cancelled, reason));
 
         Assert.Equal([Expected("document.cancelled", StatusOnly(before.ToString()), after)], rows);
+    }
+
+    // ----- posting and reversal (DDD-17) -----
+    [Theory]
+    [InlineData(DocumentStatus.Approved, false, """{"Status":"Posted","OverrideUsed":false}""")]
+    [InlineData(DocumentStatus.Submitted, false, """{"Status":"Posted","OverrideUsed":false}""")]
+    [InlineData(DocumentStatus.Approved, true, """{"Status":"Posted","OverrideUsed":true}""")]
+    public async Task Posted_writes_the_status_before_and_the_status_and_whether_the_override_was_used(DocumentStatus before, bool overrideUsed, string after)
+    {
+        var rows = await HandleAsync(new StockDocumentPosted(No, before, DocumentStatus.Posted, overrideUsed, DocumentLink.None));
+
+        Assert.Equal([Expected("document.posted", StatusOnly(before.ToString()), after)], rows);
+    }
+
+    [Fact]
+    public async Task Posted_writes_the_same_row_for_a_linked_document_because_the_link_is_not_part_of_the_row()
+    {
+        var rows = await HandleAsync(new StockDocumentPosted(No, DocumentStatus.Approved, DocumentStatus.Posted, false, new DocumentLink(DocumentLinkKind.SalesOrder, 33)));
+
+        Assert.Equal([Expected("document.posted", StatusOnly("Approved"), """{"Status":"Posted","OverrideUsed":false}""")], rows);
+    }
+
+    [Fact]
+    public async Task Reversed_writes_Posted_before_and_the_status_and_the_reason()
+    {
+        var rows = await HandleAsync(new StockDocumentReversed(No, DocumentStatus.Posted, DocumentStatus.Reversed, "Customer returned the goods"));
+
+        Assert.Equal([Expected("document.reversed", StatusOnly("Posted"), """{"Status":"Reversed","Reason":"Customer returned the goods"}""")], rows);
     }
 
     [Fact]

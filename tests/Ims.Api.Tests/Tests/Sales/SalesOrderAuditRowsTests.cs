@@ -368,8 +368,8 @@ public class SalesOrderAuditRowsTests(ApiFixture fixture) : IAsyncLifetime
         Assert.Equal(1, await fixture.Database.ScalarAsync<int>("SELECT COUNT(*) FROM AuditLogs WHERE Action = @a AND EntityId = @no", ("@a", AuditActions.SalesOrderClosed), ("@no", order.No)));
         Assert.Equal(Expect(Admin, "sales-order.closed", order.No, StatusOnly("Approved"), $$"""{"Status":"Closed","CloseKind":"Delivered","Delivery":"{{last.No}}"}"""), trail[2]);
 
-        // The order of the two rows is pinned too: the Closed row of the order is staged by AfterPost, BEFORE the handler stages the Posted row of the delivery, so it has the lower Id (DDD-17 must not swap them
-        // without saying so; its card in the roadmap expects the opposite order).
+        // The order of the two rows is pinned too: the Closed row of the order has the lower Id, as on main before DDD-17 (since then the order raises its close before the engine posts the delivery, and the dispatcher
+        // writes the rows in the order they were raised).
         var posted = Assert.Single(await RowsAsync(AuditEntities.StockDocument, last.No), r => r.Action == AuditActions.DocumentPosted);
         var closed = Assert.Single(await RowsAsync(AuditEntities.SalesOrder, order.No), r => r.Action == AuditActions.SalesOrderClosed);
         Assert.True(closed.Id < posted.Id, $"Closed row {closed.Id}, Posted row {posted.Id}");

@@ -170,11 +170,11 @@ public class PurchaseOrderAuditSubscriberTests
     }
 
     [Fact]
-    public async Task Closed_as_received_writes_nothing_because_posting_the_receipt_still_writes_that_row_itself()
+    public async Task Closed_as_received_writes_the_kind_and_the_receipt_and_no_reason()
     {
         var rows = await HandleAsync(new PurchaseOrderClosed(No, PurchaseOrderStatus.Approved, PurchaseOrderStatus.Closed, PurchaseOrderCloseKind.Received, null, "RCV-WH1-2601-0001"));
 
-        Assert.Empty(rows);
+        Assert.Equal([Expected("purchase-order.closed", """{"Status":"Approved"}""", """{"Status":"Closed","CloseKind":"Received","Receipt":"RCV-WH1-2601-0001"}""")], rows);
     }
 
     [Fact]

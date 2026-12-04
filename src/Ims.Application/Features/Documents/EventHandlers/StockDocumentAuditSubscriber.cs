@@ -2,18 +2,20 @@ using Ims.Domain;
 namespace Ims.Application.Features.Documents;
 
 /// <summary>
-/// Writes the audit row of every workflow change to a stock document except posting and reversal (DDD-16, docs/architecture/ddd-roadmap.md 2.4, 2.5; the twin of <c>PurchaseOrderAuditSubscriber</c>). It runs INSIDE the
+/// Writes the audit row of every workflow change to a stock document, posting and reversal included (DDD-16 and DDD-17, docs/architecture/ddd-roadmap.md 2.4, 2.5; the twin of <c>PurchaseOrderAuditSubscriber</c>). It runs INSIDE the
 /// transaction of the use case, before the unit of work saves, so the row is written by the same save as the change and commits or rolls back with it (AUTH-03). It reads ONLY the facts of the event (never an entity,
 /// never a <c>REC_*</c> column) and stages the row through <see cref="IAuditTrail"/> as the handlers did before: the same action, entity type, entity id (the document number), the same Before and After keys in the same
 /// order, the same <see cref="AuditFields"/> tag on the amount (so the scrubber still withholds it from a caller without <c>cost.view</c>), and the actor and the time are read from the current user and the clock at this
 /// moment, as <c>AuditTrail.Record</c> does.
 /// <para>
-/// Not here: the rows of posting and reversal (<c>document.posted</c>, <c>document.reversed</c>) and of the opening-stock import, which the handlers still write themselves. The first two move with DDD-17.
+/// Not here: the row of the opening-stock import, which its handler still writes itself (an import is a batch use case, not a transition of one document). The posting row keeps its place after the row of the order
+/// that the same posting closes, because the order raises its close before the document raises its posting (see <c>PostDocumentHandler</c>).
 /// </para>
 /// </summary>
 public sealed class StockDocumentAuditSubscriber(IAuditTrail audit) : IAppService,
     IDomainEventHandler<StockDocumentCreated>, IDomainEventHandler<StockDocumentSubmitted>, IDomainEventHandler<StockDocumentApproved>,
-    IDomainEventHandler<StockDocumentRejected>, IDomainEventHandler<StockDocumentRecalled>, IDomainEventHandler<StockDocumentCancelled>
+    IDomainEventHandler<StockDocumentRejected>, IDomainEventHandler<StockDocumentRecalled>, IDomainEventHandler<StockDocumentCancelled>,
+    IDomainEventHandler<StockDocumentPosted>, IDomainEventHandler<StockDocumentReversed>
 {
     public Task HandleAsync(StockDocumentCreated domainEvent, CancellationToken ct)
     {
@@ -63,6 +65,18 @@ public sealed class StockDocumentAuditSubscriber(IAuditTrail audit) : IAppServic
     public Task HandleAsync(StockDocumentCancelled domainEvent, CancellationToken ct)
     {
         audit.Record(AuditActions.DocumentCancelled, AuditEntities.StockDocument, domainEvent.No, new { Status = domainEvent.StatusBefore }, new { Status = domainEvent.StatusAfter, domainEvent.Reason });
+        return Task.CompletedTask;
+    }
+
+    public Task HandleAsync(StockDocumentPosted domainEvent, CancellationToken ct)
+    {
+        audit.Record(AuditActions.DocumentPosted, AuditEntities.StockDocument, domainEvent.No, new { Status = domainEvent.StatusBefore }, new { Status = domainEvent.StatusAfter, domainEvent.OverrideUsed });
+        return Task.CompletedTask;
+    }
+
+    public Task HandleAsync(StockDocumentReversed domainEvent, CancellationToken ct)
+    {
+        audit.Record(AuditActions.DocumentReversed, AuditEntities.StockDocument, domainEvent.No, new { Status = domainEvent.StatusBefore }, new { Status = domainEvent.StatusAfter, domainEvent.Reason });
         return Task.CompletedTask;
     }
 

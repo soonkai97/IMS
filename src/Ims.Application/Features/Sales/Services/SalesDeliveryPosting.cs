@@ -8,8 +8,7 @@ namespace Ims.Application.Features.Sales;
 /// Lock order: the order's lock FIRST (nothing has locked stock yet; the balance loader does it after this returns), then the order and the posted quantities are read fresh (the lock is what makes them the
 /// truth), then the checks. This is the AUTHORITATIVE over-delivery check: the ones at save and submit are advice, they hold nothing.
 /// </summary>
-public sealed class SalesDeliveryPosting(IReadRepository<SalesOrder> orders, IReadRepository<StockDocument> documents, IDeliveredQuantityReader delivered, IModuleSwitches modules, ITransactionLocker locker, ICurrentUser current, IClock clock,
-    IAuditTrail audit, ICallerPermissions caller) : IDocumentLinkPosting, IAppService
+public sealed class SalesDeliveryPosting(IReadRepository<SalesOrder> orders, IReadRepository<StockDocument> documents, IDeliveredQuantityReader delivered, IModuleSwitches modules, ITransactionLocker locker, ICurrentUser current, ICallerPermissions caller) : IDocumentLinkPosting, IAppService
 {
     public DocumentLinkKind Kind => DocumentLinkKind.SalesOrder;
 
@@ -31,21 +30,17 @@ public sealed class SalesDeliveryPosting(IReadRepository<SalesOrder> orders, IRe
 
         var done = await delivered.PostedByLineAsync(key, ct);
         var thisDelivery = document.Lines.Where(l => l.SalesOrderLineNo is not null).Select(l => new DeliveryQuantity(l.SalesOrderLineNo!.Value, l.Qty, l.BaseQty)).ToList();
-        var over = SalesOrderQuantities.OverDeliveries(order.Lines, done, thisDelivery);
+        var over = order.OverDeliveries(done, thisDelivery);
         if (over.Count > 0) throw mayRead ? OverDeliveryFor(order, over) : new ConflictException(Messages.DeliveryOverRemaining);
 
-        var fullyDelivered = order.Lines.All(line =>
-            SalesOrderQuantities.Remaining(line.Qty, done.GetValueOrDefault(line.LineNo).Qty + thisDelivery.Where(q => q.LineNo == line.LineNo).Sum(q => q.Qty)) == 0m);
-        return new SalesLinkedPosting(order, fullyDelivered);
+        return new SalesLinkedPosting(order, done, thisDelivery);
     }
 
-    public void AfterPost(LinkedPostingState? state, StockDocument document)
+    public void CloseOrder(LinkedPostingState? state, StockDocument document, DateTime postedAt)
     {
-        if (state is not SalesLinkedPosting { FullyDelivered: true, Order: var order }) return;
-        var before = order.Status;
-        order.CloseDelivered(current.UserId, document.No, document.PostedAt ?? clock.UtcNow); // the same moment as the posting itself
-        audit.Record(AuditActions.SalesOrderClosed, AuditEntities.SalesOrder, order.No, new { Status = before },
-            new { order.Status, order.CloseKind, Delivery = document.No });
+        if (state is not SalesLinkedPosting { Order: var order, Delivered: var done, ThisDelivery: var thisDelivery }) return;
+        // The order decides from what it was told under its lock whether this delivery takes out the last quantity, and raises the event its audit row comes from; the same moment as the posting itself.
+        order.CloseIfFullyDelivered(done, thisDelivery, current.UserId, document.No, postedAt);
     }
 
     private static OverDeliveryException OverDeliveryFor(SalesOrder order, IReadOnlyList<OverDelivery> over)

@@ -65,7 +65,7 @@ public class ReverseDocumentHandlerTests
         var access = new OpenAccess();
         var handler = new ReverseDocumentHandler(new FakeRepository<StockDocument>([doc, .. others], journal), ledger: null!, products: null!, balances: null!, engine: null!,
             new FakeSettings(journal, stopAfterReading: true), access, new FakeReader(), access, new RecordingLocker(journal), new FakeUser(Reverser), new FakeClock(),
-            new RecordingWork(journal), new RecordingAudit(journal));
+            new RecordingWork(journal));
         try
         {
             await handler.HandleAsync(new ReverseDocumentCommand(doc.PublicId, new ReverseRequest("entered twice")), CancellationToken.None);

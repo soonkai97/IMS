@@ -238,6 +238,25 @@ public sealed class PurchaseOrder : AggregateRoot
         MarkClosed(PurchaseOrderCloseKind.Received, null, receiptNo, userId, utcNow);
     }
 
+    /// <summary>
+    /// What a receipt asks too much of, from what the Posted receipts already brought in (read under the order's lock): the policy of <see cref="PurchaseOrderQuantities"/> over this order's lines. The caller refuses
+    /// with the sentence of its own.
+    /// </summary>
+    public IReadOnlyList<OverReceipt> OverReceipts(IReadOnlyDictionary<int, ReceivedQuantity> received, IEnumerable<ReceiptQuantity> thisReceipt) =>
+        PurchaseOrderQuantities.OverReceipts(Lines, received, thisReceipt);
+
+    /// <summary>
+    /// Called by posting for a receipt created from this order, in its transaction and under the order's lock: when the Posted receipts (<paramref name="received"/>) and this one (<paramref name="thisReceipt"/>)
+    /// leave nothing to receive, in base units, closes the order as received (<see cref="CloseReceived"/>, which raises <see cref="PurchaseOrderClosed"/>) and returns true; otherwise changes and raises nothing and
+    /// returns false. An order that is not Approved refuses, as <see cref="CloseReceived"/> does.
+    /// </summary>
+    public bool CloseIfFullyReceived(IReadOnlyDictionary<int, ReceivedQuantity> received, IReadOnlyCollection<ReceiptQuantity> thisReceipt, int userId, string receiptNo, DateTime utcNow)
+    {
+        if (!PurchaseOrderQuantities.IsFullyReceived(Lines, received, thisReceipt)) return false;
+        CloseReceived(userId, receiptNo, utcNow);
+        return true;
+    }
+
     /// <summary>Closes an Approved order short: what is still to come will not come. It needs a reason (at least <see cref="Limits.ReasonMinLength"/> characters once trimmed). Receipts already posted stay; the handler refuses while one is still open.</summary>
     public void CloseShort(string? reason, int userId, DateTime utcNow)
     {

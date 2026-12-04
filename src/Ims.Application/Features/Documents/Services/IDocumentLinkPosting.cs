@@ -14,6 +14,11 @@ public interface IDocumentLinkPosting
     /// <summary>Before the engine: takes the order's lock, reads the order and the posted quantities fresh (the lock is what makes them the truth) and refuses what the order does not allow. The state is handed to <see cref="AfterPost"/>.</summary>
     Task<LinkedPostingState?> BeforePostAsync(StockDocument document, CancellationToken ct);
 
-    /// <summary>After the engine: whatever the order needs once the document has posted (closing it when everything is received or delivered). Does nothing for null.</summary>
-    void AfterPost(LinkedPostingState? state, StockDocument document);
+    /// <summary>
+    /// Whatever the order needs from this posting: closing it when everything is received or delivered, which the order decides from the facts <see cref="BeforePostAsync"/> read (the aggregate raises the event the audit
+    /// row comes from). Does nothing for null. It runs BEFORE the engine moves the document to Posted, so that the order's close is raised before the document's posting and its audit row keeps the lower Id, as on
+    /// <c>main</c>; it only changes tracked state in memory (no statement, no lock), so nothing about the lock order changes, and a posting the engine then refuses discards it with the rest of the transaction.
+    /// </summary>
+    /// <param name="postedAt">The moment of the posting (the context's clock reading, which becomes <c>PostedAt</c>).</param>
+    void CloseOrder(LinkedPostingState? state, StockDocument document, DateTime postedAt);
 }

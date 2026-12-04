@@ -170,11 +170,11 @@ public class SalesOrderAuditSubscriberTests
     }
 
     [Fact]
-    public async Task Closed_as_delivered_writes_nothing_because_posting_the_delivery_still_writes_that_row_itself()
+    public async Task Closed_as_delivered_writes_the_kind_and_the_delivery_and_no_reason()
     {
         var rows = await HandleAsync(new SalesOrderClosed(No, SalesOrderStatus.Approved, SalesOrderStatus.Closed, SalesOrderCloseKind.Delivered, null, "DEL-WH1-2601-0001"));
 
-        Assert.Empty(rows);
+        Assert.Equal([Expected("sales-order.closed", """{"Status":"Approved"}""", """{"Status":"Closed","CloseKind":"Delivered","Delivery":"DEL-WH1-2601-0001"}""")], rows);
     }
 
     [Fact]

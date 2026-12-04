@@ -5,8 +5,7 @@ namespace Ims.Domain.Tests.Stock;
 
 /// <summary>
 /// DDD-16: the stock document is an aggregate root. It raises one domain event for each change the audit trail records today (create, submit, approve, reject, recall, cancel) and carries exactly what the
-/// audit payload prints (docs/architecture/ddd-roadmap.md 2.4, the twin of <c>PurchaseOrderEventsTests</c>); a refused change raises nothing. Posting and reversal raise nothing yet: their audit rows stay explicit
-/// until DDD-17. <c>StockDocumentAuditSubscriberTests</c> turns the events into the rows.
+/// audit payload prints (docs/architecture/ddd-roadmap.md 2.4, the twin of <c>PurchaseOrderEventsTests</c>); a refused change raises nothing. Posting and reversal raise <see cref="StockDocumentPosted"/> and <see cref="StockDocumentReversed"/> (DDD-17). <c>StockDocumentAuditSubscriberTests</c> turns the events into the rows.
 /// </summary>
 public class StockDocumentEventsTests
 {
@@ -381,16 +380,113 @@ public class StockDocumentEventsTests
     }
 
     // ----- posting and reversal: DDD-17 -----
+    private static StockDocument Approved()
+    {
+        var doc = SubmittedForApproval();
+        doc.Approve(Approver, allowSelfApproval: false, Now);
+        doc.ClearDomainEvents();
+        return doc;
+    }
+
     [Fact]
-    public void Posting_and_reversing_raise_nothing_yet_their_audit_rows_stay_explicit_until_DDD_17()
+    public void Posting_raises_Posted_with_the_status_before_and_after_no_override_and_no_link()
+    {
+        var doc = Approved();
+
+        doc.MarkPosted(Approver, Now);
+
+        Assert.Equal(new StockDocumentPosted(Number, DocumentStatus.Approved, DocumentStatus.Posted, OverrideUsed: false, DocumentLink.None), Only<StockDocumentPosted>(doc));
+    }
+
+    [Fact]
+    public void Posting_a_submitted_document_that_needs_no_approval_carries_Submitted_as_the_status_before()
     {
         var doc = Draft();
         doc.Submit(Submitter, requiresApproval: false, Now);
         doc.ClearDomainEvents();
 
         doc.MarkPosted(Approver, Now);
+
+        Assert.Equal(DocumentStatus.Submitted, Only<StockDocumentPosted>(doc).StatusBefore);
+    }
+
+    [Fact]
+    public void Posting_that_used_the_negative_stock_override_says_so()
+    {
+        var doc = Approved();
+
+        doc.MarkPosted(Approver, Now, overrideUsed: true);
+
+        Assert.True(Only<StockDocumentPosted>(doc).OverrideUsed);
+    }
+
+    [Fact]
+    public void Posting_a_delivery_carries_the_link_to_its_order()
+    {
+        var order = SalesOrder.Create(NewWarehouse(), NewCustomer(), null, Creator, Now).WithId(33);
+        order.AssignNumber("SO-WH1-2601-0001");
+        order.ReplaceLines([SalesOrderLine.Create(NewProduct(), 5m, null, 10m, null)]);
+        order.Submit(Creator, requiresApproval: false, isLarge: false, Now);
+        var delivery = StockDocument.CreateFromSalesOrder(order, Creator, Now);
+        delivery.AssignNumber("ISS-WH1-2601-0001");
+        delivery.AddLines([NewLine(NewProduct(), DocumentType.Issue, 5m)]);
+        delivery.Submit(Submitter, requiresApproval: false, Now);
+        delivery.ClearDomainEvents();
+
+        delivery.MarkPosted(Approver, Now);
+
+        Assert.Equal(new DocumentLink(DocumentLinkKind.SalesOrder, 33), Only<StockDocumentPosted>(delivery).Link);
+    }
+
+    [Fact]
+    public void Posting_that_is_refused_raises_nothing()
+    {
+        var draft = Draft();
+        var submitted = SubmittedForApproval();   // it needs an approval first
+
+        Assert.Throws<DomainException>(() => draft.MarkPosted(Approver, Now));
+        Assert.Throws<DomainException>(() => submitted.MarkPosted(Approver, Now));
+
+        Assert.Empty(draft.DomainEvents);
+        Assert.Empty(submitted.DomainEvents);
+    }
+
+    [Fact]
+    public void Reversing_raises_Reversed_with_the_status_change_and_the_trimmed_reason()
+    {
+        var doc = Approved();
+        doc.MarkPosted(Approver, Now);
+        doc.ClearDomainEvents();
+
+        doc.MarkReversed("  customer returned the goods  ", Now, Approver);
+
+        Assert.Equal(new StockDocumentReversed(Number, DocumentStatus.Posted, DocumentStatus.Reversed, "customer returned the goods"), Only<StockDocumentReversed>(doc));
+    }
+
+    [Fact]
+    public void Reversing_that_is_refused_raises_nothing()
+    {
+        var notPosted = Approved();
+        var posted = Approved();
+        posted.MarkPosted(Approver, Now);
+        posted.ClearDomainEvents();
+
+        Assert.Throws<DomainException>(() => notPosted.MarkReversed("customer returned the goods", Now, Approver));
+        Assert.Throws<DomainException>(() => posted.MarkReversed("   ", Now, Approver));   // a reason is needed
+
+        Assert.Empty(notPosted.DomainEvents);
+        Assert.Empty(posted.DomainEvents);
+    }
+
+    [Fact]
+    public void Posting_then_reversing_keeps_the_order_the_events_were_raised_in()
+    {
+        var doc = Approved();
+
+        doc.MarkPosted(Approver, Now);
         doc.MarkReversed("customer returned the goods", Now, Approver);
 
-        Assert.Empty(doc.DomainEvents);
+        Assert.Equal([typeof(StockDocumentPosted), typeof(StockDocumentReversed)], doc.DomainEvents.Select(e => e.GetType()));
+        Assert.True(doc.RaisedEvents[0].Sequence < doc.RaisedEvents[1].Sequence);
     }
 }

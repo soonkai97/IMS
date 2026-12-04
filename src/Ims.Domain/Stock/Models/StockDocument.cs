@@ -7,8 +7,8 @@ namespace Ims.Domain;
 /// </summary>
 /// <remarks>
 /// An aggregate root (<see cref="AggregateRoot"/>, DDD-16): every change that the audit trail records as a workflow row raises one event once the change is made, carrying what the audit row prints
-/// (<c>Stock/Events</c>); a refused change raises nothing. <c>StockDocumentAuditSubscriber</c> writes the rows. Create, submit, approve, reject, recall and cancel raise events; posting and reversal do not yet (their
-/// audit rows are still written by the handlers, and move with DDD-17). The create is several calls (the factory, <see cref="AssignNumber"/>, <see cref="AddLines"/>) and one audit row, so it is one event, raised by
+/// (<c>Stock/Events</c>); a refused change raises nothing. <c>StockDocumentAuditSubscriber</c> writes the rows. Create, submit, approve, reject, recall, cancel, post (<see cref="MarkPosted"/>) and reverse
+/// (<see cref="MarkReversed"/>) raise events. The create is several calls (the factory, <see cref="AssignNumber"/>, <see cref="AddLines"/>) and one audit row, so it is one event, raised by
 /// the call that brings the first lines.
 /// </remarks>
 public sealed class StockDocument : AggregateRoot
@@ -412,12 +412,15 @@ public sealed class StockDocument : AggregateRoot
                 : Messages.CannotPostInStatus(Status));
     }
 
-    public void MarkPosted(int userId, DateTime utcNow)
+    /// <param name="overrideUsed">A line took stock below zero under the approver's override (BR-03): the posting run knows it, the audit row of the posting prints it.</param>
+    public void MarkPosted(int userId, DateTime utcNow, bool overrideUsed = false)
     {
         EnsureCanPost();
+        var before = Status;
         Status = DocumentStatus.Posted;
         PostedBy = userId;
         PostedAt = utcNow;
+        Raise(new StockDocumentPosted(No, before, Status, overrideUsed, Link));
     }
 
     /// <param name="reversedBy">The user who reverses it; a real user id (above zero), never a placeholder: a reversed document must always say who reversed it.</param>
@@ -428,9 +431,11 @@ public sealed class StockDocument : AggregateRoot
             throw new DomainException(Messages.OnlyPostedCanReverse);
         var why = Reason.Required(reason, Messages.ReverseReasonRequired);
 
+        var before = Status;
         Status = DocumentStatus.Reversed;
         ReversalReason = why.Text;
         ReversedAt = utcNow;
         ReversedBy = reversedBy;
+        Raise(new StockDocumentReversed(No, before, Status, why.Text));
     }
 }
