@@ -194,16 +194,17 @@ public class ValueObjectMappingSpikeTests(ApiFixture fixture) : IAsyncLifetime
         await using var today = Today();
 
         var spec = SpecificationEvaluator.Default.GetQuery(today.Set<PriceListItem>(), new PriceListItemPricesSpec(listId, productIds));
-        var withDecimal = today.Set<PriceListItem>().Where(i => i.PriceListId == listId && productIds.Contains(i.ProductId)).AsNoTracking().Select(i => new { i.ProductId, i.UomId, i.ListPrice });
-        var withMoney = chosen.Set<MoneyPriceListItem>().Where(i => i.PriceListId == listId && productIds.Contains(i.ProductId)).AsNoTracking().Select(i => new { i.ProductId, i.UomId, i.ListPrice });
+        var withDecimal = today.Set<PriceListItem>().Where(i => i.PriceListId == listId && productIds.Contains(i.ProductId)).AsNoTracking().Select(i => new PriceListItemPrice(i.ProductId, i.UomId, i.ListPrice));
+        // The row type of the lookup keeps its decimal (the wire and the callers do not change): the member is read from the object the converter made, in the last Select, which EF runs on the client.
+        var withMoney = chosen.Set<MoneyPriceListItem>().Where(i => i.PriceListId == listId && productIds.Contains(i.ProductId)).AsNoTracking().Select(i => new PriceListItemPrice(i.ProductId, i.UomId, i.ListPrice.Value));
 
         Assert.Equal(ModelFacts.Statement(spec), ModelFacts.Statement(withDecimal)); // the hand-written query is the specification's
         Assert.Equal(ModelFacts.Statement(withDecimal), ModelFacts.Statement(withMoney));
         Assert.Contains("[p].[ListPrice]", ModelFacts.Statement(withMoney));
 
-        var rows = await withMoney.ToListAsync();
-        var row = Assert.Single(rows);
-        Assert.Equal((seeded.ProductId, seeded.UomId, DomainMoney.Rounded(4m)), (row.ProductId, row.UomId, row.ListPrice));
+        var row = Assert.Single(await withMoney.ToListAsync());
+        Assert.Equal(new PriceListItemPrice(seeded.ProductId, seeded.UomId, 4m), row);
+        Assert.Equal(2, Scale(row.ListPrice));
     }
 
     [Fact]
