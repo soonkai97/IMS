@@ -128,14 +128,14 @@ public class AuditThroughEventsOnlyTests
     }
 
     [Fact]
-    public void TheSubscriberOfTheUser_StagesTheSevenRowsWithTheSameLiteral()
+    public void TheSubscriberOfTheUser_StagesItsRowsWithTheSameLiteral()
     {
-        // DDD-15 and DDD-24: created, updated, password changed, and the four sign-in rows (success, failed, lockout, locked).
+        // DDD-15 and DDD-24: created, updated, and one shared call for the five rows about the person themselves (the own password change and the four sign-in rows).
         var subscriber = SourceFiles.All.Single(f => f.RelativePath == "Ims.Application/Features/Users/EventHandlers/UserAuditSubscriber.cs");
 
         var calls = AuditCalls.In(subscriber.Root).ToList();
 
-        Assert.Equal(7, calls.Count);
+        Assert.Equal(3, calls.Count);
         Assert.All(calls, c => Assert.StartsWith("audit.Record(", c.ToString()));
     }
 

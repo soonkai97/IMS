@@ -7,11 +7,13 @@ namespace Ims.Application.Features.Auth;
 /// transaction (the user row has a concurrency token), so parallel wrong passwords cannot all read the same counter and dodge the lock.
 /// A user whose role is gone or inactive cannot sign in: the rights are read before anything is written, so there is no success audit row, no reset of the failed-login count and no refresh token.
 /// Unknown users leave no audit row (that table is permanent and the text is attacker-chosen): they are logged with a short hash only.
+/// The decision is the user's (<see cref="User.Authenticate"/>, DDD-24) and so are the rows (events, written by the audit subscriber in the same save); this handler does what the domain must not: it verifies the
+/// password (always exactly once, and BEFORE anything is decided, so every refusal costs the same), reads the rights, saves and chooses the sentence, which for a locked account depends on whether the person knew the password.
 /// </summary>
 public sealed class LoginHandler(IRepository<User> users, IPasswordHasher hasher, IAuthTokenIssuer issuer, IAccessSnapshotLoader snapshots, ITokenService tokens, IUnitOfWork uow,
-    IClock clock, IAuditTrail audit, ILogger<LoginHandler> log) : ICommandHandler<LoginCommand, AuthResult>
+    IClock clock, ILogger<LoginHandler> log) : ICommandHandler<LoginCommand, AuthResult>
 {
-    // Verified against when the account does not exist, so response time does not reveal which usernames are real.
+    // Verified against when the account does not exist or cannot sign in, so response time does not reveal which usernames are real.
     private static string? _dummyHash;
 
     private sealed record Attempt(User? User, string? Error, int? LockedForMinutes = null, AccessSnapshot? Access = null);
@@ -29,33 +31,28 @@ public sealed class LoginHandler(IRepository<User> users, IPasswordHasher hasher
     {
         var user = await users.FirstOrDefaultAsync(new UserByLoginSpec(key), ct);
 
-        // One message for unknown user, inactive user and wrong password: no account enumeration.
-        if (user is null || !user.IsActive)
-        {
-            _dummyHash ??= hasher.Hash(Guid.NewGuid().ToString("N"));
-            hasher.Verify(_dummyHash, password);
-            log.LogWarning("Login failed for an unknown or inactive account (key hash {KeyHash})", tokens.Hash(key)[..12]);
-            return new Attempt(null, Messages.InvalidCredentials);
-        }
-
+        // The password is verified once, before anything is decided, and which hash it is verified against is chosen first: an unknown or inactive account is verified against a dummy hash,
+        // so what the person typed costs the same time whether or not the account exists (the dummy is made by the same hasher, with the same cost). The clock is read before the verify, as it always was.
         var now = clock.UtcNow;
-        var passwordOk = hasher.Verify(user.PasswordHash, password);
-        if (user.IsLockedOut(now))
-        {
-            audit.Record(AuditActions.LoginLocked, AuditEntities.User, user.PublicId.ToString(), actor: user.Username);
-            await uow.SaveChangesAsync(ct);
-            // The lock is only disclosed to someone who knows the password; anyone else sees the generic message.
-            return passwordOk
-                ? new Attempt(null, Messages.AccountLocked, LockedForMinutes: (int)Math.Max(1, Math.Ceiling((user.LockoutUntil!.Value - now).TotalMinutes)))
-                : new Attempt(null, Messages.InvalidCredentials);
-        }
+        var passwordOk = hasher.Verify(user is { IsActive: true } ? user.PasswordHash : DummyHash(), password);
 
-        if (!passwordOk)
+        // One message for unknown user, inactive user and wrong password: no account enumeration.
+        if (user is null) return Unknown(key);
+        switch (user.Authenticate(passwordOk, now))
         {
-            user.RegisterFailedLogin(now);
-            audit.Record(user.LockoutUntil is null ? AuditActions.LoginFailed : AuditActions.LoginLockout, AuditEntities.User, user.PublicId.ToString(), actor: user.Username);
-            await uow.SaveChangesAsync(ct);
-            return new Attempt(null, Messages.InvalidCredentials);
+            case LoginDecision.Inactive:
+                return Unknown(key);
+
+            case LoginDecision.LockedOut:
+                await uow.SaveChangesAsync(ct);
+                // The lock is only disclosed to someone who knows the password; anyone else sees the generic message.
+                return passwordOk
+                    ? new Attempt(null, Messages.AccountLocked, LockedForMinutes: user.LockoutMinutesLeft(now))
+                    : new Attempt(null, Messages.InvalidCredentials);
+
+            case LoginDecision.WrongPassword or LoginDecision.WrongPasswordAndLockout:
+                await uow.SaveChangesAsync(ct);
+                return new Attempt(null, Messages.InvalidCredentials);
         }
 
         // The rights the token will carry are read first: with no live role there is nothing to write into a token, so nothing else is written either.
@@ -66,9 +63,16 @@ public sealed class LoginHandler(IRepository<User> users, IPasswordHasher hasher
             return new Attempt(null, Messages.InvalidCredentials);
         }
 
-        user.RegisterSuccessfulLogin();
-        audit.Record(AuditActions.LoginSuccess, AuditEntities.User, user.PublicId.ToString(), actor: user.Username);
+        user.CompleteSignIn();
         await uow.SaveChangesAsync(ct);
         return new Attempt(user, null, Access: access);
+    }
+
+    private string DummyHash() => _dummyHash ??= hasher.Hash(Guid.NewGuid().ToString("N"));
+
+    private Attempt Unknown(string key)
+    {
+        log.LogWarning("Login failed for an unknown or inactive account (key hash {KeyHash})", tokens.Hash(key)[..12]);
+        return new Attempt(null, Messages.InvalidCredentials);
     }
 }
