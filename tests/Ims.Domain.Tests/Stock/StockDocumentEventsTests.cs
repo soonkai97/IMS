@@ -91,6 +91,18 @@ public class StockDocumentEventsTests
     }
 
     [Fact]
+    public void AddLines_called_twice_on_a_new_document_raises_one_Created_that_counts_the_first_lines_only()
+    {
+        var doc = NewReceiptDraft();
+
+        doc.AddLines([NewLine(NewProduct(1, "A"), DocumentType.Receipt, 5m, 2m)]);
+        doc.AddLines([NewLine(NewProduct(2, "B"), DocumentType.Receipt, 1m, 3m)]);   // the lines are there now: this is no longer the create
+
+        Assert.Equal(new StockDocumentCreated(Number, DocumentType.Receipt, WarehouseId: 1, LineCount: 1, DocumentLinkKind.None, LinkedNo: null), Only<StockDocumentCreated>(doc));
+        Assert.Equal(2, doc.Lines.Count);
+    }
+
+    [Fact]
     public void A_receipt_from_a_purchase_order_names_the_order_in_Created()
     {
         var order = PurchaseOrder.Create(NewWarehouse(), NewSupplier(), null, 11, Now).WithId(7);
@@ -186,6 +198,24 @@ public class StockDocumentEventsTests
         doc.Submit(Submitter, requiresApproval: false, Now);
 
         Assert.Equal(printed, Convert.ToString(Assert.IsType<StockDocumentSubmitted>(doc.DomainEvents.Last()).Amount, CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public void Submitted_carries_the_total_of_the_document_also_when_a_line_is_capped_at_the_line_limit()
+    {
+        var doc = StockDocument.Create(DocumentType.Issue, NewWarehouse(), NewCustomer(), IssuePurpose.Sale, null, Creator, Now).WithId(1);
+        doc.AssignNumber("ISS-WH1-2601-0001");
+        var product = NewProduct();
+        doc.AddLines([NewLine(product, DocumentType.Issue, 3m, lineId: 1), NewLine(NewProduct(2, "B"), DocumentType.Issue, 1m, lineId: 2)]);
+        doc.EstimateIssueCosts(new Dictionary<int, decimal> { [product.Id] = Limits.MaxLineAmount, [2] = 4m });   // 3 x the limit is capped at the limit, 1 x 4.00 is not
+        Assert.Equal(Limits.MaxLineAmount, doc.Lines[0].Amount);
+        doc.ClearDomainEvents();
+
+        doc.Submit(Submitter, requiresApproval: true, Now);
+
+        var submitted = Only<StockDocumentSubmitted>(doc);
+        Assert.Equal(doc.TotalAmount, submitted.Amount);   // what the audit row prints is what the document holds, not the uncapped product of quantity and cost
+        Assert.Equal(Limits.MaxLineAmount + 4m, submitted.Amount);
     }
 
     [Fact]

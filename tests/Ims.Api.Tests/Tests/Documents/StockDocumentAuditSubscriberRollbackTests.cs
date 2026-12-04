@@ -21,8 +21,11 @@ public sealed class StockDocumentAuditSubscriberRollbackTests(ApiFixture fixture
     private WebApplicationFactory<Program> _host = null!;
     private int _warehouseId, _supplierId, _productId;
 
+    private int _firstDocumentId;
+
     public async Task InitializeAsync()
     {
+        _firstDocumentId = await fixture.Database.ScalarAsync<int>("SELECT ISNULL(MAX(Id), 0) FROM StockDocument");
         _host = fixture.CreateHost(_ => { });
         _ = _host.Services;
 
@@ -37,7 +40,13 @@ public sealed class StockDocumentAuditSubscriberRollbackTests(ApiFixture fixture
         (_warehouseId, _supplierId, _productId) = (warehouse.Id, supplier.Id, product.Id);
     }
 
-    public async Task DisposeAsync() => await _host.DisposeAsync();
+    public async Task DisposeAsync()
+    {
+        await _host.DisposeAsync();
+        // The tests commit Draft and Submitted documents: close what this class opened, so a later test that counts open documents or what waits for a review does not see them.
+        await fixture.Database.ExecuteAsync("UPDATE StockDocument SET Status = @cancelled WHERE Id > @first AND Status IN (@draft, @submitted)",
+            ("@cancelled", (int)DocumentStatus.Cancelled), ("@first", _firstDocumentId), ("@draft", (int)DocumentStatus.Draft), ("@submitted", (int)DocumentStatus.Submitted));
+    }
 
     private static string NewNo() => $"RCV-{Unique.Code("R")}";
 
