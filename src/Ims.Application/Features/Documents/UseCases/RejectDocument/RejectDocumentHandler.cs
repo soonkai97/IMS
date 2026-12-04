@@ -2,7 +2,7 @@ using Ims.Domain;
 namespace Ims.Application.Features.Documents;
 
 public sealed class RejectDocumentHandler(IRepository<StockDocument> documents, IApprovalEvaluator approvals, ISystemSettings settings, IDocumentAccess access,
-    IDocumentReader reader, IDocumentVersion version, ICurrentUser current, IClock clock, IUnitOfWork uow, IAuditTrail audit) : ICommandHandler<RejectDocumentCommand, DocumentDto>
+    IDocumentReader reader, IDocumentVersion version, ICurrentUser current, IClock clock, IUnitOfWork uow) : ICommandHandler<RejectDocumentCommand, DocumentDto>
 {
     public async Task<DocumentDto> HandleAsync(RejectDocumentCommand cmd, CancellationToken ct)
     {
@@ -15,9 +15,7 @@ public sealed class RejectDocumentHandler(IRepository<StockDocument> documents, 
             await approvals.ReviewRefusalAsync(doc.Type, doc.IsLarge, doc.TotalQty, doc.TotalAmount, ct, doc.IsReturn) is { } refusal)
             throw new ForbiddenException(refusal);
 
-        var statusBefore = doc.Status;
         doc.Reject(cmd.Data.Reason, current.UserId, (await settings.GetAsync(ct)).AllowSelfApproval, clock.UtcNow); // the domain refuses self-review of a return whatever the setting says
-        audit.Record(AuditActions.DocumentRejected, AuditEntities.StockDocument, doc.No, new { Status = statusBefore }, new { doc.Status, Reason = doc.RejectionReason });
         await uow.SaveChangesAsync(ct);
         return await reader.GetAsync(cmd.Id, ct);
     }

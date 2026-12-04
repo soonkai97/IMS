@@ -24,9 +24,10 @@ public class ValueObjectUsageTests
     /// decimal. The two members go when an audit row may print two places (an owner decision: it changes stored rows); then lower this number by 2.
     /// 80 since DDD-12 (78 before, +2): <c>PurchaseOrderSummary.Amount</c>, the property and the constructor parameter, for the same reason (the rows of a purchase-order create and update, pinned by <c>PurchaseOrderAuditRowsTests</c>,
     /// print the amount as 12, 12.5 and 12.50, which a <c>Money</c> cannot carry). Same way back: an owner decision, then lower this number by 2 more.
+    /// 82 since DDD-16 (80 before, +2): <c>StockDocumentSubmitted.Amount</c>, the property and the constructor parameter. The Submitted row prints the sum of the lines as they hold it: lines loaded from the database and lines valued at the average cost have two places, but a line capped at <c>Limits.MaxLineAmount</c> (a whole number) prints none, and a <c>Money</c> always has two, so carrying one could change a stored row. Same way back: an owner decision, then lower this number by 2 more.
     /// </para>
     /// </summary>
-    private const int PrimitiveBaseline = 80;
+    private const int PrimitiveBaseline = 82;
 
     // ---- ValueObjectsStayOffTheWire, over the real source ----
 

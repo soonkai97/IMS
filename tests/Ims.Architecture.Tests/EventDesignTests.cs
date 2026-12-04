@@ -21,6 +21,8 @@ public class EventDesignTests
         "PurchaseOrderCreated", "PurchaseOrderUpdated", "PurchaseOrderSubmitted", "PurchaseOrderApproved", "PurchaseOrderRejected", "PurchaseOrderRecalled", "PurchaseOrderCancelled", "PurchaseOrderClosed",
         // DDD-15: the role and the user
         "RoleCreated", "RoleUpdated", "RolePermissionsChanged", "RoleDeleted", "UserCreated", "UserUpdated",
+        // DDD-16: the stock document (posting and reversal events come with DDD-17)
+        "StockDocumentCreated", "StockDocumentSubmitted", "StockDocumentApproved", "StockDocumentRejected", "StockDocumentRecalled", "StockDocumentCancelled",
         // DDD-14: the module switch
         "ModuleSwitched",
     ];

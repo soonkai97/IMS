@@ -3,7 +3,7 @@ using Ims.Domain;
 namespace Ims.Application.Features.Purchasing;
 
 public sealed class CreateReceiptFromPurchaseOrderHandler(IReadRepository<PurchaseOrder> orders, IRepository<StockDocument> documents, IPurchaseOrderReceiving receiving, IPurchaseOrderAccess orderAccess,
-    IDocumentNumbering numbering, IDocumentReader reader, ICurrentUser current, IClock clock, ITransactionLocker locker, IUnitOfWork uow, IAuditTrail audit)
+    IDocumentNumbering numbering, IDocumentReader reader, ICurrentUser current, IClock clock, ITransactionLocker locker, IUnitOfWork uow)
     : ICommandHandler<CreateReceiptFromPurchaseOrderCommand, DocumentDto>
 {
     public async Task<DocumentDto> HandleAsync(CreateReceiptFromPurchaseOrderCommand cmd, CancellationToken ct)
@@ -32,8 +32,6 @@ public sealed class CreateReceiptFromPurchaseOrderHandler(IReadRepository<Purcha
                 l.UnitPrice, l.Remark, costFromAverage: false, purchaseOrderLineNo: l.LineNo)));
 
             documents.Add(receipt);
-            audit.Record(AuditActions.DocumentCreated, AuditEntities.StockDocument, receipt.No,
-                after: new { receipt.Type, receipt.WarehouseId, Lines = receipt.Lines.Count, PurchaseOrder = order.No });
             await uow.SaveChangesAsync(ct);
             return receipt.PublicId;
         }, ct);
