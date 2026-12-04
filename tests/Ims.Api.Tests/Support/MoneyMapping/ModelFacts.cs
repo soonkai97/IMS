@@ -18,22 +18,25 @@ public static partial class ModelFacts
     /// <summary>The operations <c>dotnet ef migrations add</c> would write for this context's model against the last committed snapshot (what <c>Database.HasPendingModelChanges()</c> answers yes or no to).</summary>
     public static IReadOnlyList<MigrationOperation> MigrationOperations(DbContext context) =>
         context.GetService<IMigrationsModelDiffer>().GetDifferences(
-            context.GetService<IModelRuntimeInitializer>().Initialize(CommittedSnapshot(context)).GetRelationalModel(),
+            CommittedSnapshot(context).GetRelationalModel(),
             context.GetService<IDesignTimeModel>().Model.GetRelationalModel());
 
-    /// <summary>The model of the last committed snapshot (<c>AppDbContextModelSnapshot</c>), finalized once.</summary>
+    /// <summary>The model of the last committed snapshot (<c>AppDbContextModelSnapshot</c>), finalized and initialized as EF does before it compares it.</summary>
     public static IModel CommittedSnapshot(DbContext context)
     {
         var snapshot = context.GetService<IMigrationsAssembly>().ModelSnapshot!.Model;
-        if (snapshot is not IMutableModel mutable) return snapshot;
-        try
+        if (snapshot is IMutableModel mutable)
         {
-            return mutable.FinalizeModel();
+            try
+            {
+                snapshot = mutable.FinalizeModel();
+            }
+            catch (InvalidOperationException)
+            {
+                // finalized by an earlier call: the snapshot object is shared by every context of one service provider
+            }
         }
-        catch (InvalidOperationException)
-        {
-            return snapshot; // finalized by an earlier call: the snapshot object is shared by every context of one service provider
-        }
+        return context.GetService<IModelRuntimeInitializer>().Initialize(snapshot);
     }
 
     /// <summary>One line for each column, index, check constraint and foreign key of the table, in a fixed order: two models that map a table the same way give the same lines.</summary>
@@ -58,7 +61,7 @@ public static partial class ModelFacts
     [GeneratedRegex(@"^DECLARE .*$", RegexOptions.Multiline)]
     private static partial Regex DeclareLine();
 
-    [GeneratedRegex(@"@__\w+")]
+    [GeneratedRegex(@"@\w+")]
     private static partial Regex ParameterName();
 
     /// <summary>
@@ -68,7 +71,9 @@ public static partial class ModelFacts
     public static string SnapshotBlock(DbContext context, IModel model, string entityName, string asName)
     {
         var services = new ServiceCollection().AddEntityFrameworkDesignTimeServices().AddDbContextDesignTimeServices(context);
+#pragma warning disable EF1001 // the provider's design-time services are only reachable through this type, which is what "dotnet ef" itself uses
         new SqlServerDesignTimeServices().ConfigureDesignTimeServices(services);
+#pragma warning restore EF1001
         using var provider = services.BuildServiceProvider();
         var text = provider.GetRequiredService<IMigrationsCodeGenerator>().GenerateSnapshot("Ims.Infrastructure.Persistence.Migrations", typeof(AppDbContext), "AppDbContextModelSnapshot", model);
 

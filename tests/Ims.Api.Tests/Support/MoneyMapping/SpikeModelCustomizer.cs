@@ -53,7 +53,7 @@ public abstract class SpikeModelCustomizer(ModelCustomizerDependencies dependenc
 public sealed class ConverterCustomizer(ModelCustomizerDependencies dependencies) : SpikeModelCustomizer(dependencies)
 {
     protected override void MapListPrice(EntityTypeBuilder<MoneyPriceListItem> e) =>
-        e.Property(x => x.ListPrice).HasColumnType(SqlTypes.Money); // red: no converter yet, so EF cannot map a Money
+        e.Property(x => x.ListPrice).HasConversion<MoneyConverter>().HasColumnType(SqlTypes.Money);
 }
 
 /// <summary>Control: the converter, but with a column that is not the real one (decimal(18,4)). The migration differ must see it, or "no difference" proves nothing.</summary>

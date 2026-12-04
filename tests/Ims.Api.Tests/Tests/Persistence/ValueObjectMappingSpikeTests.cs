@@ -253,17 +253,33 @@ public class ValueObjectMappingSpikeTests(ApiFixture fixture) : IAsyncLifetime
         Assert.Contains("[p].[ListPrice] = @p", ModelFacts.Statement(items.Where(i => i.ListPrice == ten)));
         Assert.Contains("[p].[ListPrice] IN", ModelFacts.Statement(items.Where(i => wanted.Contains(i.ListPrice))));
         Assert.Contains("MAX([p].[ListPrice])", ModelFacts.Statement(items.GroupBy(i => i.PriceListId).Select(g => g.Max(i => i.ListPrice))));
+        Assert.Contains("[p].[ListPrice] > @p", ModelFacts.Statement(items.Where(i => i.ListPrice > ten))); // the comparison operator of the struct becomes the SQL comparison of the column
 
-        // Does not: a member or an operator of the value object cannot be turned into SQL, so no sum, no arithmetic and no range test on the converted property.
+        // Does not: a MEMBER of the value object cannot be turned into SQL, so no sum and no arithmetic on the converted property (a sum needs the decimal: .Value).
         Assert.Throws<InvalidOperationException>(() => ModelFacts.Statement(items.GroupBy(i => i.PriceListId).Select(g => g.Sum(i => i.ListPrice.Value))));
         Assert.Throws<InvalidOperationException>(() => ModelFacts.Statement(items.Where(i => i.ListPrice.Value > 10m)));
-        Assert.Throws<InvalidOperationException>(() => ModelFacts.Statement(items.Where(i => i.ListPrice > ten)));
+    }
+
+    [Fact]
+    public async Task A_comparison_an_order_and_a_maximum_on_the_converted_property_answer_like_the_decimal_column()
+    {
+        var seeded = await SeedAsync(4m);
+        await using var db = Chosen();
+        var items = db.Set<MoneyPriceListItem>().AsNoTracking().Where(i => i.PriceListId == seeded.ListId);
+        var three = DomainMoney.Rounded(3m);
+        var five = DomainMoney.Rounded(5m);
+
+        Assert.Equal(1, await items.CountAsync(i => i.ListPrice > three));
+        Assert.Equal(0, await items.CountAsync(i => i.ListPrice > five));
+        Assert.Equal(1, await items.CountAsync(i => i.ListPrice == DomainMoney.Rounded(4.00m)));
+        Assert.Equal(DomainMoney.Rounded(4m), (await items.OrderBy(i => i.ListPrice).FirstAsync()).ListPrice);
+        Assert.Equal(DomainMoney.Rounded(4m), await items.MaxAsync(i => i.ListPrice));
     }
 
     // ---------- the audit payload ----------
 
     [Fact]
-    public async Task The_row_audit_must_write_the_column_value_not_the_object_or_the_scrubber_withholds_the_wrong_keys()
+    public async Task The_row_audit_must_write_the_column_value_not_the_object_so_a_payload_keeps_its_shape_and_the_scrubber_still_withholds_by_name()
     {
         var seeded = await SeedAsync(12.5m);
         await using var db = Chosen();
@@ -273,17 +289,21 @@ public class ValueObjectMappingSpikeTests(ApiFixture fixture) : IAsyncLifetime
 
         // What the row audit reads today for any property (AppDbContext.CollectAudit: Property.CurrentValue) is the object ...
         var asObject = JsonSerializer.Serialize(new Dictionary<string, object?> { [property.Metadata.Name] = property.CurrentValue }, audit);
-        // ... and what the column holds is what the converter says to the provider.
+        // ... and what the column holds, and every audit row written so far holds, is what the converter says to the provider.
         var asColumn = JsonSerializer.Serialize(new Dictionary<string, object?> { [property.Metadata.Name] = property.Metadata.GetValueConverter()!.ConvertToProvider(property.CurrentValue) }, audit);
 
         Assert.Equal("""{"ListPrice":12.50}""", asColumn);
-        Assert.Contains("\"Value\":12.50", asObject);
+        Assert.StartsWith("""{"ListPrice":{"Value":12.50,""", asObject); // a nested object: a different payload, so DDD-19 serializes the provider value
         Assert.NotEqual(asColumn, asObject);
 
-        // The scrubber works by key name, and "Value" is a restricted name of its own (StockRow.Value, valuation.view): a caller who may see prices but not valuations would get a hollowed object.
-        Assert.True(AuditPayloadScrubber.RestrictedNames.ContainsKey("Value"));
-        Assert.DoesNotContain("Value", AuditPayloadScrubber.Scrub(asObject, p => p == Permissions.PricelistManage)!);
-        Assert.Equal(asColumn, AuditPayloadScrubber.Scrub(asColumn, p => p == Permissions.PricelistManage));
-        Assert.Equal("{}", AuditPayloadScrubber.Scrub(asColumn, _ => false));
+        // The scrubber works by the NAME of a key and the tag stays on the property of the same name, so a value object changes nothing there: the key is withheld as before, in either shape.
+        Assert.Equal(DomainPermissionsOfListPrice, AuditPayloadScrubber.RestrictedNames["ListPrice"]);
+        foreach (var payload in new[] { asColumn, asObject })
+        {
+            Assert.Equal("{}", AuditPayloadScrubber.Scrub(payload, _ => false));
+            Assert.Equal(payload, AuditPayloadScrubber.Scrub(payload, p => p == Permissions.PricelistManage));
+        }
     }
+
+    private static readonly string[] DomainPermissionsOfListPrice = [Permissions.PricelistManage];
 }
