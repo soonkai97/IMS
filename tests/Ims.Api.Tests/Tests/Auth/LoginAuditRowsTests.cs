@@ -128,6 +128,21 @@ public class LoginAuditRowsTests(ApiFixture fixture)
     }
 
     [Fact]
+    public async Task Three_wrong_passwords_at_the_same_moment_are_all_counted_and_leave_exactly_three_login_failed_rows_whatever_the_retries()
+    {
+        var account = await _accounts.CreateAsync(Roles.Clerk);
+        var mark = await MarkAsync();
+
+        // The user row carries a concurrency token: attempts that read the same counter are retried, and a retried attempt must leave its one row, not two and not none.
+        var answers = await Task.WhenAll(Enumerable.Range(0, 3).Select(i => fixture.Anonymous().Auth.LoginAsync(account.Username, "wrong-" + i)));
+
+        Assert.All(answers, a => Assert.Equal(Generic, a.ShouldBeProblem(HttpStatusCode.Unauthorized).Detail));
+        Assert.Equal([Row(account, "login.failed"), Row(account, "login.failed"), Row(account, "login.failed")], await TrailAsync(mark, account.Username));
+        Assert.Equal(3, await FailedAsync(account));
+        Assert.Null(await LockoutAsync(account));
+    }
+
+    [Fact]
     public async Task While_locked_every_attempt_writes_login_locked_changes_no_counter_and_issues_no_token_and_only_the_right_password_hears_of_the_lock()
     {
         var account = await _accounts.CreateAsync(Roles.Clerk);
