@@ -94,6 +94,33 @@ public sealed class User : AggregateRoot
     public bool IsAdministrator => IsActive && Role.Administers;
 
     public bool IsLockedOut(DateTime utcNow) => LockoutUntil is { } until && until > utcNow;
+    /// <summary>
+    /// Whole minutes until the lock ends, counted up and never below one while the lock is on (the sentence "try again in N minutes" names it); 0 when the account is not locked at <paramref name="utcNow"/>.
+    /// </summary>
+    public int LockoutMinutesLeft(DateTime utcNow) => throw new NotImplementedException();
+
+    /// <summary>
+    /// AUTH-01: decides a sign-in attempt from the account and the one fact the caller computed, whether the password was right (<paramref name="passwordAccepted"/>); the domain never sees the plain password.
+    /// The order of the checks is the order the sign-in always had: an inactive account first (nothing changes, nothing is raised), then a lock (refused whatever the password was; raises
+    /// <see cref="LoginRefusedWhileLocked"/>), then a wrong password (counted by <see cref="RegisterFailedLogin"/>; raises <see cref="LoginFailed"/>, or <see cref="AccountLockedOut"/> when the account carries a lock
+    /// afterwards, which includes a lock of an earlier run that no sign-in has cleared yet). A right password changes nothing and raises nothing: the caller still has to read the rights, and only
+    /// <see cref="CompleteSignIn"/> resets the counters, so a person whose role is gone leaves no trace. The caller verifies the password BEFORE it calls this, against a dummy hash for an account that cannot
+    /// sign in, so that every refusal costs one verify; this method decides, it never hashes.
+    /// </summary>
+    public LoginDecision Authenticate(bool passwordAccepted, DateTime utcNow) => throw new NotImplementedException();
+
+    /// <summary>
+    /// The person is in: clears the failed count and the lock, and raises <see cref="LoginSucceeded"/>. Called after <see cref="Authenticate"/> said <see cref="LoginDecision.PasswordAccepted"/> and the rights
+    /// for the token were read; not before, so that an account with no live role is refused with nothing written.
+    /// </summary>
+    public void CompleteSignIn() => throw new NotImplementedException();
+
+    /// <summary>
+    /// A signed-in person changes their own password: stores the new hash, clears the failed count and the lock (a person who knows the current password is not locked out), and raises
+    /// <see cref="UserPasswordChanged"/>. An administrator's reset goes through <see cref="Update"/> and raises nothing of its own.
+    /// </summary>
+    /// <param name="passwordHash">Already hashed by the infrastructure.</param>
+    public void ChangePassword(string passwordHash) => throw new NotImplementedException();
 
     /// <summary>AUTH-01: the fifth wrong password in a row locks the account for a while.</summary>
     public void RegisterFailedLogin(DateTime utcNow)

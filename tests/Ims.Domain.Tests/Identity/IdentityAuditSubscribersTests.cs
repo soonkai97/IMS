@@ -121,6 +121,35 @@ public class IdentityAuditSubscribersTests
         Assert.DoesNotContain("hash", $"{rows[0].Before}{rows[0].After}", StringComparison.OrdinalIgnoreCase);
     }
 
+    // ----- the sign-in and the own password change (DDD-24): the actor is the person, because nobody is signed in when a person signs in -----
+    private static readonly Guid Person = Guid.Parse("11111111-2222-3333-4444-555555555555");
+
+    private static Row SignIn(string action) => new("alice", action, "User", Person.ToString(), null, null, Now);
+
+    /// <summary>The caller is nobody: the row must still name the person who signs in, so the actor comes from the event.</summary>
+    private async Task<List<Row>> HandleSignInAsync<TEvent>(TEvent domainEvent) where TEvent : IDomainEvent =>
+        await HandleAsync(domainEvent, new UserAuditSubscriber(new AuditTrail(_logs, new AnonymousCaller(), new FakeClock(), NullLogger<AuditTrail>.Instance)));
+
+    [Fact]
+    public async Task LoginSucceeded_writes_login_success_in_the_name_of_the_person_with_no_before_and_no_after() =>
+        Assert.Equal([SignIn("login.success")], await HandleSignInAsync(new LoginSucceeded(Person, "alice")));
+
+    [Fact]
+    public async Task LoginFailed_writes_login_failed_in_the_name_of_the_person() =>
+        Assert.Equal([SignIn("login.failed")], await HandleSignInAsync(new LoginFailed(Person, "alice")));
+
+    [Fact]
+    public async Task AccountLockedOut_writes_login_lockout_in_the_name_of_the_person() =>
+        Assert.Equal([SignIn("login.lockout")], await HandleSignInAsync(new AccountLockedOut(Person, "alice")));
+
+    [Fact]
+    public async Task LoginRefusedWhileLocked_writes_login_locked_in_the_name_of_the_person() =>
+        Assert.Equal([SignIn("login.locked")], await HandleSignInAsync(new LoginRefusedWhileLocked(Person, "alice")));
+
+    [Fact]
+    public async Task UserPasswordChanged_writes_user_password_changed_in_the_name_of_the_person_with_no_before_and_no_after() =>
+        Assert.Equal([SignIn("user.password-changed")], await HandleSignInAsync(new UserPasswordChanged(Person, "alice")));
+
     [Fact]
     public void EveryEventOfTheIdentityRoots_HasASubscriber()
     {
@@ -128,6 +157,6 @@ public class IdentityAuditSubscribersTests
         var handled = typeof(RoleAuditSubscriber).GetInterfaces().Concat(typeof(UserAuditSubscriber).GetInterfaces())
             .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IDomainEventHandler<>)).Select(i => i.GetGenericArguments()[0].Name).Order().ToList();
 
-        Assert.Equal(["RoleCreated", "RoleDeleted", "RolePermissionsChanged", "RoleUpdated", "UserCreated", "UserUpdated"], handled);
+        Assert.Equal(["AccountLockedOut", "LoginFailed", "LoginRefusedWhileLocked", "LoginSucceeded", "RoleCreated", "RoleDeleted", "RolePermissionsChanged", "RoleUpdated", "UserCreated", "UserPasswordChanged", "UserUpdated"], handled);
     }
 }

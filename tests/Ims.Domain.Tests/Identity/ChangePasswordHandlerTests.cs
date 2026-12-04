@@ -1,4 +1,4 @@
-﻿using Ims.Application;
+using Ims.Application;
 using Ims.Application.Features.Audit;
 using Ims.Application.Features.Auth;
 using Ims.Domain.Tests.Stock;

@@ -8,13 +8,13 @@ namespace Ims.Architecture.Tests;
 /// A business audit row comes from a domain event that a subscriber turns into <c>audit.Record(...)</c> (ddd-roadmap section 2.4, 2.5, 5), not from a call in a handler or an Application service. This is a ratchet:
 /// the number of <c>audit.Record(</c> calls in <c>Features/*/UseCases</c> and <c>Features/*/Services</c> is committed and may only go down, one slice at a time. It was 43 after DDD-11b (the 51 calls of the
 /// roadmap minus the eight sales-order handler calls that <c>SalesOrderAuditSubscriber</c> took over), 42 after DDD-14 (the one call of <c>SwitchModuleHandler</c>, taken over by <c>ModuleSwitchAuditSubscriber</c>), 34 after DDD-12 (the eight purchase-order handler calls, taken over by <c>PurchaseOrderAuditSubscriber</c>), 30 after DDD-13 (the four price-list handler calls, taken over by
-/// <c>PriceListAuditSubscriber</c>), 24 after DDD-15 (the six role and user handler calls, taken over by <c>RoleAuditSubscriber</c> and <c>UserAuditSubscriber</c>) 15 after DDD-16 (the nine stock-document handler calls: four creates, submit, approve, reject, recall and cancel, taken over by <c>StockDocumentAuditSubscriber</c>) and is 11 since DDD-17 (the posting and reversal handler calls, taken over by the same subscriber, and the two calls that wrote the closed row of an order that posting closes, taken over by <c>SalesOrderAuditSubscriber</c> and <c>PurchaseOrderAuditSubscriber</c>); the subscribers sit in <c>Features/*/EventHandlers</c> and are not counted. The final allow-list is
+/// <c>PriceListAuditSubscriber</c>), 24 after DDD-15 (the six role and user handler calls, taken over by <c>RoleAuditSubscriber</c> and <c>UserAuditSubscriber</c>) 15 after DDD-16 (the nine stock-document handler calls: four creates, submit, approve, reject, recall and cancel, taken over by <c>StockDocumentAuditSubscriber</c>) and 11 since DDD-17 (the posting and reversal handler calls, taken over by the same subscriber, and the two calls that wrote the closed row of an order that posting closes, taken over by <c>SalesOrderAuditSubscriber</c> and <c>PurchaseOrderAuditSubscriber</c>), and is 7 since DDD-24 (the three sign-in rows of the login handler and the one row of the own password change, taken over by <c>UserAuditSubscriber</c>); the subscribers sit in <c>Features/*/EventHandlers</c> and are not counted. The final allow-list is
 /// import, attachment and logout, each of which is not an aggregate transition. A detector over fixture code proves the count is not vacuous.
 /// </summary>
 public class AuditThroughEventsOnlyTests
 {
     /// <summary>The calls that remain. Lower it when a slice moves calls to a subscriber; a count above it is a new call that should be an event, a count below it means the slice forgot to lower this number.</summary>
-    private const int Baseline = 11;
+    private const int Baseline = 7;
 
     private static readonly string[] CountedFolders = ["UseCases", "Services"];
 
@@ -115,6 +115,28 @@ public class AuditThroughEventsOnlyTests
         var file = SourceFiles.All.Single(f => f.RelativePath == $"Ims.Application/Features/{path}");
 
         Assert.Empty(AuditCalls.In(file.Root));
+    }
+
+    [Theory]
+    [InlineData("Auth/UseCases/Login/LoginHandler.cs")]
+    [InlineData("Auth/UseCases/ChangePassword/ChangePasswordHandler.cs")]
+    public void TheSignInAndPasswordChangeHandlersOfDdd24_NoLongerStageAnAuditRow(string path)
+    {
+        var handler = SourceFiles.All.Single(f => f.RelativePath == $"Ims.Application/Features/{path}");
+
+        Assert.Empty(AuditCalls.In(handler.Root));
+    }
+
+    [Fact]
+    public void TheSubscriberOfTheUser_StagesTheSevenRowsWithTheSameLiteral()
+    {
+        // DDD-15 and DDD-24: created, updated, password changed, and the four sign-in rows (success, failed, lockout, locked).
+        var subscriber = SourceFiles.All.Single(f => f.RelativePath == "Ims.Application/Features/Users/EventHandlers/UserAuditSubscriber.cs");
+
+        var calls = AuditCalls.In(subscriber.Root).ToList();
+
+        Assert.Equal(7, calls.Count);
+        Assert.All(calls, c => Assert.StartsWith("audit.Record(", c.ToString()));
     }
 
     [Fact]

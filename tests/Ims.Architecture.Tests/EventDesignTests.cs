@@ -24,6 +24,8 @@ public class EventDesignTests
         // DDD-16 and DDD-17: the stock document
         "StockDocumentCreated", "StockDocumentSubmitted", "StockDocumentApproved", "StockDocumentRejected", "StockDocumentRecalled", "StockDocumentCancelled",
         "StockDocumentPosted", "StockDocumentReversed",
+        // DDD-24: the sign-in and the own password change
+        "LoginSucceeded", "LoginFailed", "AccountLockedOut", "LoginRefusedWhileLocked", "UserPasswordChanged",
         // DDD-14: the module switch
         "ModuleSwitched",
     ];
