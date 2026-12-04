@@ -2,7 +2,7 @@ using Ims.Domain;
 namespace Ims.Application.Features.Users;
 
 public sealed class UpdateUserHandler(IRepository<User> users, IReadRepository<Role> roles, IIdMap<Warehouse> warehouseIds, IRepository<RefreshToken> tokens, IPasswordHasher hasher,
-    ICurrentUser current, IClock clock, ITransactionLocker locker, IUnitOfWork uow, IAuditTrail audit) : ICommandHandler<UpdateUserCommand, UserDto>
+    ICurrentUser current, IClock clock, ITransactionLocker locker, IUnitOfWork uow) : ICommandHandler<UpdateUserCommand, UserDto>
 {
     public Task<UserDto> HandleAsync(UpdateUserCommand cmd, CancellationToken ct)
     {
@@ -31,14 +31,10 @@ public sealed class UpdateUserHandler(IRepository<User> users, IReadRepository<R
                 && await users.AnyAsync(new ActiveAdministratorsSpec(exceptUserId: user.Id), ct);
             AdministratorContinuityRefusals.ThrowIfRefused(AdministratorContinuityPolicy.ForUserSave(user.IsAdministrator, administersAfter, isSelf, another));
 
-            var before = new { user.Username, Role = user.Role.Code, user.AllWarehouses, user.IsActive, Warehouses = user.Warehouses.Select(w => w.WarehouseId).ToList() };
             var allWarehouses = UserWarehouses.ResolveAllWarehouses(r.AllWarehouses, user.AllWarehouses, current);
             var endSessions = (user.IsActive && !r.IsActive) || !string.IsNullOrEmpty(r.Password);
 
-            user.UpdateProfile(r.Username, r.Email, r.DisplayName, role, r.IsActive);
-            if (passwordHash is not null) user.ChangePasswordHash(passwordHash);
-            user.SetAllWarehouses(allWarehouses);
-            user.AssignWarehouses(wanted);
+            user.Update(r.Username, r.Email, r.DisplayName, role, r.IsActive, allWarehouses, wanted, passwordHash);   // raises UserUpdated: the subscriber writes the audit row
 
             // A deactivation or a new password ends every session: the refresh tokens are revoked so nobody can renew. A changed role or scope does not: the rights ride in
             // the access token, so they apply at the next refresh (within AccessTokenMinutes plus the clock skew), and nobody is signed out for being promoted or demoted.
@@ -48,7 +44,6 @@ public sealed class UpdateUserHandler(IRepository<User> users, IReadRepository<R
                 foreach (var token in await tokens.ListAsync(new ActiveRefreshTokensOfUserSpec(user.Id, now), ct)) token.Revoke(now);
             }
 
-            audit.Record(AuditActions.UserUpdated, AuditEntities.User, user.PublicId.ToString(), before, new { user.Username, Role = role.Code, AllWarehouses = allWarehouses, user.IsActive, Warehouses = wanted });
             await uow.SaveChangesAsync(ct);
             return await UserMapping.ToDtoAsync(user, warehouseIds, ct);
         }, ct);

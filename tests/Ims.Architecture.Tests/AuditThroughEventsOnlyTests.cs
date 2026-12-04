@@ -7,14 +7,14 @@ namespace Ims.Architecture.Tests;
 /// <summary>
 /// A business audit row comes from a domain event that a subscriber turns into <c>audit.Record(...)</c> (ddd-roadmap section 2.4, 2.5, 5), not from a call in a handler or an Application service. This is a ratchet:
 /// the number of <c>audit.Record(</c> calls in <c>Features/*/UseCases</c> and <c>Features/*/Services</c> is committed and may only go down, one slice at a time. It was 43 after DDD-11b (the 51 calls of the
-/// roadmap minus the eight sales-order handler calls that <c>SalesOrderAuditSubscriber</c> took over), 42 after DDD-14 (the one call of <c>SwitchModuleHandler</c>, taken over by <c>ModuleSwitchAuditSubscriber</c>), 34 after DDD-12 (the eight purchase-order handler calls, taken over by <c>PurchaseOrderAuditSubscriber</c>) and is 30 since DDD-13 (the four price-list handler calls, taken over by
-/// <c>PriceListAuditSubscriber</c>) (the subscribers sit in <c>Features/*/EventHandlers</c> and are not counted). The final allow-list is
+/// roadmap minus the eight sales-order handler calls that <c>SalesOrderAuditSubscriber</c> took over), 42 after DDD-14 (the one call of <c>SwitchModuleHandler</c>, taken over by <c>ModuleSwitchAuditSubscriber</c>), 34 after DDD-12 (the eight purchase-order handler calls, taken over by <c>PurchaseOrderAuditSubscriber</c>), 30 after DDD-13 (the four price-list handler calls, taken over by
+/// <c>PriceListAuditSubscriber</c>) and is 24 since DDD-15 (the six role and user handler calls, taken over by <c>RoleAuditSubscriber</c> and <c>UserAuditSubscriber</c>); the subscribers sit in <c>Features/*/EventHandlers</c> and are not counted. The final allow-list is
 /// import, attachment and logout, each of which is not an aggregate transition. A detector over fixture code proves the count is not vacuous.
 /// </summary>
 public class AuditThroughEventsOnlyTests
 {
     /// <summary>The calls that remain. Lower it when a slice moves calls to a subscriber; a count above it is a new call that should be an event, a count below it means the slice forgot to lower this number.</summary>
-    private const int Baseline = 30;
+    private const int Baseline = 24;
 
     private static readonly string[] CountedFolders = ["UseCases", "Services"];
 
