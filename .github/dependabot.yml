@@ -19,6 +19,12 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "System.Security.Cryptography.Pkcs"
         update-types: ["version-update:semver-major"]
+      # These majors need a code change, not just a version bump (the bump in PR 298 failed restore with NU1109).
+      # Take them by hand, together with the framework move.
+      - dependency-name: "Ardalis.Specification*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Serilog.AspNetCore"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /web
     schedule: { interval: weekly }
