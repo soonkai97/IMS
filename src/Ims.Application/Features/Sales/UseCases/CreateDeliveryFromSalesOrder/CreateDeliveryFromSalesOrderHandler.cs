@@ -3,7 +3,7 @@ using Ims.Domain;
 namespace Ims.Application.Features.Sales;
 
 public sealed class CreateDeliveryFromSalesOrderHandler(IReadRepository<SalesOrder> orders, IRepository<StockDocument> documents, IDeliveredQuantityReader delivered, ISalesOrderAccess orderAccess,
-    IDocumentNumbering numbering, IDocumentReader reader, ICurrentUser current, IClock clock, ITransactionLocker locker, IUnitOfWork uow, IAuditTrail audit)
+    IDocumentNumbering numbering, IDocumentReader reader, ICurrentUser current, IClock clock, ITransactionLocker locker, IUnitOfWork uow)
     : ICommandHandler<CreateDeliveryFromSalesOrderCommand, DocumentDto>
 {
     public async Task<DocumentDto> HandleAsync(CreateDeliveryFromSalesOrderCommand cmd, CancellationToken ct)
@@ -34,8 +34,6 @@ public sealed class CreateDeliveryFromSalesOrderHandler(IReadRepository<SalesOrd
                 null, null, costFromAverage: true, salesOrderLineNo: l.LineNo))); // the order line's remark is the seller's note, not the warehouse's: it is not copied
 
             documents.Add(delivery);
-            audit.Record(AuditActions.DocumentCreated, AuditEntities.StockDocument, delivery.No,
-                after: new { delivery.Type, delivery.WarehouseId, Lines = delivery.Lines.Count, SalesOrder = order.No });
             await uow.SaveChangesAsync(ct);
             return delivery.PublicId;
         }, ct);

@@ -3,7 +3,7 @@ namespace Ims.Application.Features.Documents;
 
 public sealed class CreateDocumentHandler(IRepository<StockDocument> documents, IReadRepository<Warehouse> warehouses, IReadRepository<Partner> partners,
     IDocumentNumbering numbering, IDocumentLineBuilder lineBuilder, IIssueValuation valuation, IReceiptCostDefaults receiptCosts, IDocumentAccess access, IDocumentReader reader,
-    ICurrentUser current, IClock clock, IUnitOfWork uow, IAuditTrail audit) : ICommandHandler<CreateDocumentCommand, DocumentDto>
+    ICurrentUser current, IClock clock, IUnitOfWork uow) : ICommandHandler<CreateDocumentCommand, DocumentDto>
 {
     public async Task<DocumentDto> HandleAsync(CreateDocumentCommand cmd, CancellationToken ct)
     {
@@ -23,7 +23,6 @@ public sealed class CreateDocumentHandler(IRepository<StockDocument> documents, 
             await receiptCosts.ApplyAsync(doc, ct);
 
             documents.Add(doc);
-            audit.Record(AuditActions.DocumentCreated, AuditEntities.StockDocument, doc.No, after: new { doc.Type, doc.WarehouseId, Lines = doc.Lines.Count });
             await uow.SaveChangesAsync(ct);
             return doc.PublicId;
         }, ct);

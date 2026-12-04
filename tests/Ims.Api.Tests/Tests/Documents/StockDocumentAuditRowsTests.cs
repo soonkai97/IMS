@@ -41,7 +41,13 @@ public class StockDocumentAuditRowsTests(ApiFixture fixture) : IAsyncLifetime
         _s = _p.Stock;
     }
 
-    public Task DisposeAsync() => Sales.SalesScenario.ResetAsync(fixture);
+    public async Task DisposeAsync()
+    {
+        await Sales.SalesScenario.ResetAsync(fixture);
+        // The migration tests take the shared database down past the link migrations, and those refuse while any document or line carries a link (the returns, the receipt and the delivery made here): leave none behind.
+        await fixture.Database.ExecuteAsync("UPDATE StockDocument SET ReturnOfDocumentId = NULL, SalesOrderId = NULL, PurchaseOrderId = NULL WHERE ReturnOfDocumentId IS NOT NULL OR SalesOrderId IS NOT NULL OR PurchaseOrderId IS NOT NULL");
+        await fixture.Database.ExecuteAsync("UPDATE StockDocumentLine SET ReturnOfLineNo = NULL, SalesOrderLineNo = NULL, PurchaseOrderLineNo = NULL WHERE ReturnOfLineNo IS NOT NULL OR SalesOrderLineNo IS NOT NULL OR PurchaseOrderLineNo IS NOT NULL");
+    }
 
     private static readonly string Clerk = TestUsers.UsernameOf(Roles.Clerk);
     private static readonly string Supervisor = TestUsers.UsernameOf(Roles.Supervisor);

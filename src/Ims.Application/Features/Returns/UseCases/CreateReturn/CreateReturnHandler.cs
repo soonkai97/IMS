@@ -10,7 +10,7 @@ namespace Ims.Application.Features.Returns;
 /// and the status seen are the truth for this transaction.
 /// </summary>
 public sealed class CreateReturnHandler(IReadRepository<StockDocument> documents, IRepository<StockDocument> writes, IReturnedQuantityReader returned, IDocumentAccess access, IDocumentNumbering numbering,
-    IDocumentReader reader, ICurrentUser current, IClock clock, ITransactionLocker locker, IModuleSwitches switches, IUnitOfWork uow, IAuditTrail audit) : ICommandHandler<CreateReturnCommand, DocumentDto>
+    IDocumentReader reader, ICurrentUser current, IClock clock, ITransactionLocker locker, IModuleSwitches switches, IUnitOfWork uow) : ICommandHandler<CreateReturnCommand, DocumentDto>
 {
     public async Task<DocumentDto> HandleAsync(CreateReturnCommand cmd, CancellationToken ct)
     {
@@ -44,8 +44,6 @@ public sealed class CreateReturnHandler(IReadRepository<StockDocument> documents
                 remark: null, p.LineNo, p.Line.UnitCost)));
 
             writes.Add(draft);
-            audit.Record(AuditActions.DocumentCreated, AuditEntities.StockDocument, draft.No,
-                after: new { draft.Type, draft.WarehouseId, Lines = draft.Lines.Count, ReturnOf = original.No });
             await uow.SaveChangesAsync(ct);
             return draft.PublicId;
         }, ct);

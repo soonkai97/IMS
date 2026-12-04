@@ -5,6 +5,12 @@ namespace Ims.Domain;
 /// document can also be recalled to Draft by its submitter. Posting is the irreversible step: a posted document is never edited, only reversed.
 /// All state changes go through the methods below, so an illegal transition cannot happen.
 /// </summary>
+/// <remarks>
+/// An aggregate root (<see cref="AggregateRoot"/>, DDD-16): every change that the audit trail records as a workflow row raises one event once the change is made, carrying what the audit row prints
+/// (<c>Stock/Events</c>); a refused change raises nothing. <c>StockDocumentAuditSubscriber</c> writes the rows. Create, submit, approve, reject, recall and cancel raise events; posting and reversal do not yet (their
+/// audit rows are still written by the handlers, and move with DDD-17). The create is several calls (the factory, <see cref="AssignNumber"/>, <see cref="AddLines"/>) and one audit row, so it is one event, raised by
+/// the call that brings the first lines.
+/// </remarks>
 public sealed class StockDocument : AggregateRoot
 {
     private StockDocument() { }
@@ -77,6 +83,9 @@ public sealed class StockDocument : AggregateRoot
     public string? NegativeStockOverrideReason { get; private set; }
 
     private readonly List<StockDocumentLine> _lines = [];
+
+    /// <summary>The number of the order or document this one was created from, kept until <see cref="AddLines"/> completes the create and raises <see cref="StockDocumentCreated"/> with it (the audit row of a create names it). Not a column.</summary>
+    private string? _linkedNo;
 
     /// <summary>Read-only view: lines change only through <see cref="AddLines"/> and <see cref="ReplaceLines"/>, and only while the document is a Draft.</summary>
     public IReadOnlyList<StockDocumentLine> Lines => _lines;
@@ -171,6 +180,7 @@ public sealed class StockDocument : AggregateRoot
         if (!order.CanBeReceived) throw new DomainException(Messages.PurchaseOrderNotReceivable(order.No, order.Status));
         var receipt = Create(DocumentType.Receipt, order.Warehouse, order.Supplier, purpose: null, remark: null, createdBy, now); // the order's own, loaded with it: they cannot be another warehouse or supplier
         receipt.PurchaseOrderId = order.Id;
+        receipt._linkedNo = order.No;
         return receipt;
     }
 
@@ -180,6 +190,7 @@ public sealed class StockDocument : AggregateRoot
         if (!order.CanBeDelivered) throw new DomainException(Messages.SalesOrderNotDeliverable(order.No, order.Status));
         var delivery = Create(DocumentType.Issue, order.Warehouse, order.Customer, IssuePurpose.Sale, remark: null, createdBy, now); // the order's own, loaded with it: they cannot be another warehouse or customer
         delivery.SalesOrderId = order.Id;
+        delivery._linkedNo = order.No;
         return delivery;
     }
 
@@ -206,7 +217,8 @@ public sealed class StockDocument : AggregateRoot
             Purpose = customerReturn ? null : IssuePurpose.Return,
             CreatedBy = createdBy,
             CreatedAt = now,
-            ReturnOfDocumentId = original.Id
+            ReturnOfDocumentId = original.Id,
+            _linkedNo = original.No
         };
     }
 
@@ -247,10 +259,13 @@ public sealed class StockDocument : AggregateRoot
         _lines.AddRange(lines);
     }
 
+    /// <summary>Adds lines to a Draft. The call that brings the first lines completes the create (the number is assigned before it) and raises <see cref="StockDocumentCreated"/>: the audit row of a create counts the lines.</summary>
     public void AddLines(IEnumerable<StockDocumentLine> lines)
     {
         EnsureEditable();
+        var isNew = _lines.Count == 0; // a saved Draft always has lines, so no lines yet means the create is being completed
         _lines.AddRange(lines);
+        if (isNew) Raise(new StockDocumentCreated(No, Type, WarehouseId, _lines.Count, Link.Kind, _linkedNo));
     }
 
     /// <summary>
@@ -288,6 +303,7 @@ public sealed class StockDocument : AggregateRoot
             throw new DomainException(Messages.OnlyDraftCanSubmit(Status));
         BusinessRules.Ensure(new DocumentHasValidLinesRule(Lines));
 
+        var before = Status;
         Status = DocumentStatus.Submitted;
         SubmittedBy = userId;
         SubmittedAt = utcNow;
@@ -297,6 +313,7 @@ public sealed class StockDocument : AggregateRoot
         RejectionReason = null;
         RejectedBy = null;
         RejectedAt = null;
+        Raise(new StockDocumentSubmitted(No, before, Status, RequiresApproval, IsLarge, RequiresOverride, TotalAmount));
     }
 
     /// <summary>
@@ -315,10 +332,12 @@ public sealed class StockDocument : AggregateRoot
             overrideReason = Reason.Required(overrideReason, Messages.OverrideReasonRequired).Text;
         }
 
+        var before = Status;
         Status = DocumentStatus.Approved;
         ApprovedBy = userId;
         ApprovedAt = utcNow;
         NegativeStockOverrideReason = RequiresOverride ? overrideReason : null;
+        Raise(new StockDocumentApproved(No, before, Status, NegativeStockOverrideReason));
     }
 
     /// <summary>
@@ -332,6 +351,7 @@ public sealed class StockDocument : AggregateRoot
         var why = Reason.Required(reason, Messages.RejectReasonRequired);
         BusinessRules.Ensure(new SelfApprovalNotAllowedRule(SubmittedBy, userId, AllowsSelfReview(allowSelfApproval), Messages.SelfRejection));
 
+        var before = Status;
         Status = DocumentStatus.Draft;
         RejectionReason = why.Text;
         RejectedBy = userId;
@@ -341,6 +361,7 @@ public sealed class StockDocument : AggregateRoot
         RequiresApproval = false;
         IsLarge = false;
         RequiresOverride = false;
+        Raise(new StockDocumentRejected(No, before, Status, why.Text));
     }
 
     /// <summary>
@@ -353,12 +374,15 @@ public sealed class StockDocument : AggregateRoot
         if (Status != DocumentStatus.Submitted)
             throw new DomainException(Messages.OnlySubmittedCanRecall(No, Status));
 
+        var before = Status;
+        var requiredApproval = RequiresApproval;
         Status = DocumentStatus.Draft;
         SubmittedBy = null;
         SubmittedAt = null;
         RequiresApproval = false;
         IsLarge = false;
         RequiresOverride = false;
+        Raise(new StockDocumentRecalled(No, before, requiredApproval, Status));
     }
 
     /// <summary>
@@ -374,8 +398,10 @@ public sealed class StockDocument : AggregateRoot
         {
             reason = Reason.Required(reason, Messages.CancelApprovedReasonRequired).Text;
         }
+        var before = Status;
         Status = DocumentStatus.Cancelled;
         CancelReason = reason;
+        Raise(new StockDocumentCancelled(No, before, Status, CancelReason));
     }
 
     public void EnsureCanPost()

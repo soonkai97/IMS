@@ -6,7 +6,7 @@ namespace Ims.Application.Features.Documents;
 
 public sealed class SubmitDocumentHandler(IRepository<StockDocument> documents, IApprovalEvaluator approvals, IIssueValuation valuation,
     IStockAvailability availability, IReceiptLinkRules links, ISalesDeliveryRules deliveries, IReturnRules returns, ISystemSettings settings, IDocumentAccess access, IDocumentReader reader, IDocumentVersion version,
-    ICurrentUser current, IClock clock, IUnitOfWork uow, IAuditTrail audit) : ICommandHandler<SubmitDocumentCommand, DocumentDto>
+    ICurrentUser current, IClock clock, IUnitOfWork uow) : ICommandHandler<SubmitDocumentCommand, DocumentDto>
 {
     public async Task<DocumentDto> HandleAsync(SubmitDocumentCommand cmd, CancellationToken ct)
     {
@@ -25,18 +25,8 @@ public sealed class SubmitDocumentHandler(IRepository<StockDocument> documents, 
         // An issue is valued at the average cost of this moment; that value is what the rules are tested against and what the approver sees.
         await valuation.EstimateAsync(doc, ct);
         var assessment = await approvals.AssessAsync(doc, ct);
-        var before = doc.Status;
         // An override always goes to an approver: the approver is the one who gives the reason, whatever the value thresholds say.
         doc.Submit(current.UserId, StockAvailabilityPolicy.RequiresApproval(assessment.Required, requiresOverride), clock.UtcNow, assessment.IsLarge, requiresOverride);
-        audit.Record(AuditActions.DocumentSubmitted, AuditEntities.StockDocument, doc.No, new { Status = before },
-            new Dictionary<string, object?>
-            {
-                [nameof(doc.Status)] = doc.Status,
-                [nameof(doc.RequiresApproval)] = doc.RequiresApproval,
-                [nameof(doc.IsLarge)] = doc.IsLarge,
-                [nameof(doc.RequiresOverride)] = doc.RequiresOverride,
-                [AuditFields.Amount] = assessment.Amount
-            });
         await uow.SaveChangesAsync(ct);
         return await reader.GetAsync(cmd.Id, ct);
     }

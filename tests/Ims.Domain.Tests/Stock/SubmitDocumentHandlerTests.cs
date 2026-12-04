@@ -8,7 +8,7 @@ namespace Ims.Domain.Tests.Stock;
 /// <summary>
 /// DDD-09, characterization: the short-stock decision of <c>SubmitDocumentHandler</c> (with the real <c>StockAvailability</c> reading the balances) as it is on <c>main</c>, before it moves into
 /// <c>StockAvailabilityPolicy</c>. For every kind of document, setting, quantity on hand and rule answer: the same outcome, the same flags on the document, and the same steps in the same order
-/// (the settings and the balances are read for an issue only; a refusal audits and saves nothing). Green before and after.
+/// (the settings and the balances are read for an issue only; a refusal audits and saves nothing). Green before and after (since DDD-16 the audit row is the subscriber's, written at the save, so the steps no longer list one).
 /// </summary>
 public class SubmitDocumentHandlerTests
 {
@@ -25,7 +25,7 @@ public class SubmitDocumentHandlerTests
         var checks = new NoLinkChecks(journal);
         var access = new OpenAccess();
         var handler = new SubmitDocumentHandler(new FakeRepository<StockDocument>([doc], journal), new FakeApprovals(journal, c.RulesRequireApproval), checks, new StockAvailability(balances), checks, checks, checks,
-            new FakeSettings(journal, allowNegative: c.NegativeAllowed), access, new FakeReader(), access, new FakeUser(Submitter), new FakeClock(), new RecordingWork(journal), new RecordingAudit(journal));
+            new FakeSettings(journal, allowNegative: c.NegativeAllowed), access, new FakeReader(), access, new FakeUser(Submitter), new FakeClock(), new RecordingWork(journal));
 
         var thrown = await Record.ExceptionAsync(() => handler.HandleAsync(new SubmitDocumentCommand(doc.PublicId), CancellationToken.None));
 
@@ -42,7 +42,7 @@ public class SubmitDocumentHandlerTests
         Assert.Null(thrown);
         Assert.Equal(DocumentStatus.Submitted, doc.Status);
         Assert.Equal((c.Expected == Outcome.Override, c.GoesToAnApprover), (doc.RequiresOverride, doc.RequiresApproval));
-        var valuation = new[] { "valuation", "assess", $"audit {AuditActions.DocumentSubmitted}", "save" };
+        var valuation = new[] { "valuation", "assess", "save" };
         Assert.Equal([.. reads, .. valuation], journal);
     }
 
@@ -55,7 +55,7 @@ public class SubmitDocumentHandlerTests
         var checks = new NoLinkChecks(journal);
         var access = new OpenAccess();
         var handler = new SubmitDocumentHandler(new FakeRepository<StockDocument>([doc], journal), new FakeApprovals(journal), checks, new StockAvailability(balances), checks, checks, checks,
-            new FakeSettings(journal), access, new FakeReader(), access, new FakeUser(Submitter), new FakeClock(), new RecordingWork(journal), new RecordingAudit(journal));
+            new FakeSettings(journal), access, new FakeReader(), access, new FakeUser(Submitter), new FakeClock(), new RecordingWork(journal));
 
         var thrown = Assert.IsType<InsufficientStockException>(await Record.ExceptionAsync(() => handler.HandleAsync(new SubmitDocumentCommand(doc.PublicId), CancellationToken.None)));
 
