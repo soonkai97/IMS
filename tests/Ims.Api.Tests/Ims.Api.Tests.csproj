@@ -2,6 +2,8 @@
 
   <ItemGroup>
     <PackageReference Include="ClosedXML" />
+    <!-- DDD-18: the model snapshot text of a candidate mapping is generated with the design-time services, as "dotnet ef migrations add" does (same version as Infrastructure, no new package). -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
   </ItemGroup>
 
