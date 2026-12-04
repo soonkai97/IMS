@@ -8,13 +8,13 @@ namespace Ims.Architecture.Tests;
 /// A business audit row comes from a domain event that a subscriber turns into <c>audit.Record(...)</c> (ddd-roadmap section 2.4, 2.5, 5), not from a call in a handler or an Application service. This is a ratchet:
 /// the number of <c>audit.Record(</c> calls in <c>Features/*/UseCases</c> and <c>Features/*/Services</c> is committed and may only go down, one slice at a time. It was 43 after DDD-11b (the 51 calls of the
 /// roadmap minus the eight sales-order handler calls that <c>SalesOrderAuditSubscriber</c> took over), 42 after DDD-14 (the one call of <c>SwitchModuleHandler</c>, taken over by <c>ModuleSwitchAuditSubscriber</c>), 34 after DDD-12 (the eight purchase-order handler calls, taken over by <c>PurchaseOrderAuditSubscriber</c>), 30 after DDD-13 (the four price-list handler calls, taken over by
-/// <c>PriceListAuditSubscriber</c>) and is 24 since DDD-15 (the six role and user handler calls, taken over by <c>RoleAuditSubscriber</c> and <c>UserAuditSubscriber</c>); the subscribers sit in <c>Features/*/EventHandlers</c> and are not counted. The final allow-list is
+/// <c>PriceListAuditSubscriber</c>), 24 after DDD-15 (the six role and user handler calls, taken over by <c>RoleAuditSubscriber</c> and <c>UserAuditSubscriber</c>) and is 15 since DDD-16 (the nine stock-document handler calls: four creates, submit, approve, reject, recall and cancel, taken over by <c>StockDocumentAuditSubscriber</c>); the subscribers sit in <c>Features/*/EventHandlers</c> and are not counted. The final allow-list is
 /// import, attachment and logout, each of which is not an aggregate transition. A detector over fixture code proves the count is not vacuous.
 /// </summary>
 public class AuditThroughEventsOnlyTests
 {
     /// <summary>The calls that remain. Lower it when a slice moves calls to a subscriber; a count above it is a new call that should be an event, a count below it means the slice forgot to lower this number.</summary>
-    private const int Baseline = 24;
+    private const int Baseline = 15;
 
     private static readonly string[] CountedFolders = ["UseCases", "Services"];
 
@@ -74,6 +74,45 @@ public class AuditThroughEventsOnlyTests
 
         Assert.NotEmpty(calls);
         Assert.All(calls, c => Assert.StartsWith("audit.Record(", c.ToString()));
+    }
+
+    [Fact]
+    public void TheSubscriberOfTheStockDocument_StagesItsRowsWithTheSameLiteral()
+    {
+        // DDD-16: the same literal, on a receiver named audit, so the cost-visibility scan still reads every payload the subscriber writes.
+        var subscriber = SourceFiles.All.Single(f => f.RelativePath == "Ims.Application/Features/Documents/EventHandlers/StockDocumentAuditSubscriber.cs");
+
+        var calls = AuditCalls.In(subscriber.Root).ToList();
+
+        Assert.Equal(6, calls.Count);   // created, submitted, approved, rejected, recalled, cancelled
+        Assert.All(calls, c => Assert.StartsWith("audit.Record(", c.ToString()));
+    }
+
+    [Theory]
+    [InlineData("Documents/UseCases/CreateDocument/CreateDocumentHandler.cs")]
+    [InlineData("Documents/UseCases/SubmitDocument/SubmitDocumentHandler.cs")]
+    [InlineData("Documents/UseCases/ApproveDocument/ApproveDocumentHandler.cs")]
+    [InlineData("Documents/UseCases/RejectDocument/RejectDocumentHandler.cs")]
+    [InlineData("Documents/UseCases/RecallDocument/RecallDocumentHandler.cs")]
+    [InlineData("Documents/UseCases/CancelDocument/CancelDocumentHandler.cs")]
+    [InlineData("Purchasing/UseCases/CreateReceiptFromPurchaseOrder/CreateReceiptFromPurchaseOrderHandler.cs")]
+    [InlineData("Sales/UseCases/CreateDeliveryFromSalesOrder/CreateDeliveryFromSalesOrderHandler.cs")]
+    [InlineData("Returns/UseCases/CreateReturn/CreateReturnHandler.cs")]
+    public void TheStockDocumentHandlersOfDdd16_NoLongerStageAnAuditRow(string path)
+    {
+        var handler = SourceFiles.All.Single(f => f.RelativePath == $"Ims.Application/Features/{path}");
+
+        Assert.Empty(AuditCalls.In(handler.Root));
+    }
+
+    [Theory]
+    [InlineData("Documents/UseCases/PostDocument/PostDocumentHandler.cs")]
+    [InlineData("Documents/UseCases/ReverseDocument/ReverseDocumentHandler.cs")]
+    public void TheHandlersOfPostingAndReversal_StillStageTheirRowUntilDdd17(string path)
+    {
+        var handler = SourceFiles.All.Single(f => f.RelativePath == $"Ims.Application/Features/{path}");
+
+        Assert.Single(AuditCalls.In(handler.Root));
     }
 
     [Fact]

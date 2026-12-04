@@ -14,12 +14,12 @@ namespace Ims.Architecture.Tests;
 public class AggregateRootTests
 {
     /// <summary>Roots that derive from <c>AggregateRoot</c> or implement <c>IAggregateRoot</c> and raise events.</summary>
-    private static readonly string[] Roots = ["SalesOrder", "PurchaseOrder", "SystemSetting", "PriceList", "Role", "User"];
+    private static readonly string[] Roots = ["SalesOrder", "PurchaseOrder", "SystemSetting", "PriceList", "Role", "User", "StockDocument"];
 
-    /// <summary>Roots of section 2.2 that raise events in a later slice (DDD-12 to DDD-17 and DDD-24). The slice that adds their events moves each name to <see cref="Roots"/>.</summary>
+    /// <summary>Roots of section 2.2 that raise events in a later slice (DDD-17 and DDD-24). The slice that adds their events moves each name to <see cref="Roots"/>.</summary>
     private static readonly string[] RootsToCome =
     [
-        "StockDocument", "StockBalance", "DocumentSequence", "ApprovalRule", "Product",
+        "StockBalance", "DocumentSequence", "ApprovalRule", "Product",
     ];
 
     /// <summary>Small roots: "no events planned" in section 2.2. They stay plain entities.</summary>
@@ -141,6 +141,7 @@ public class AggregateRootTests
         var raising = SourceFiles.All.Where(f => RaiseRules.Calls(f.Root).Any()).ToList();
         Assert.Contains(raising, f => f.RelativePath == "Ims.Domain/Sales/Models/SalesOrder.cs");   // the rule is not vacuous
         Assert.Contains(raising, f => f.RelativePath == "Ims.Domain/Purchasing/Models/PurchaseOrder.cs");   // DDD-12: the second root raises its events too
+        Assert.Contains(raising, f => f.RelativePath == "Ims.Domain/Stock/Models/StockDocument.cs");   // DDD-16: and the stock document
 
         var offenders = raising.Where(f => !RaiseRules.DeclaresOnly(f.Root, rootNames)).Select(f => f.RelativePath);
 
