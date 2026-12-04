@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Ardalis.Specification.EntityFrameworkCore;
 using Ims.Api.Tests.Harness;
 using Ims.Api.Tests.Support;
 using Ims.Api.Tests.Support.MoneyMapping;
@@ -10,7 +11,6 @@ using Ims.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
-using Ardalis.Specification.EntityFrameworkCore;
 using DomainMoney = Ims.Domain.Money;
 
 namespace Ims.Api.Tests.Tests.Persistence;
