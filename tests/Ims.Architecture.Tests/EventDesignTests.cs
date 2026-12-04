@@ -15,8 +15,14 @@ public class EventDesignTests
     [
         // DDD-06: the sales order
         "SalesOrderCreated", "SalesOrderUpdated", "SalesOrderSubmitted", "SalesOrderApproved", "SalesOrderRejected", "SalesOrderRecalled", "SalesOrderCancelled", "SalesOrderClosed",
+        // DDD-13: the price list
+        "PriceListCreated", "PriceListUpdated", "PriceListCustomerSet", "PriceListDeleted",
+        // DDD-12: the purchase order
+        "PurchaseOrderCreated", "PurchaseOrderUpdated", "PurchaseOrderSubmitted", "PurchaseOrderApproved", "PurchaseOrderRejected", "PurchaseOrderRecalled", "PurchaseOrderCancelled", "PurchaseOrderClosed",
         // DDD-15: the role and the user
         "RoleCreated", "RoleUpdated", "RolePermissionsChanged", "RoleDeleted", "UserCreated", "UserUpdated",
+        // DDD-14: the module switch
+        "ModuleSwitched",
     ];
 
     // ---- The rules over the real assemblies ----
