@@ -13,7 +13,11 @@ public sealed class PostingContext(StockDocument document, SystemSettings settin
 
     /// <summary>Ledger entries produced by the run. The caller persists them.</summary>
     public List<StockLedgerEntry> Entries { get; } = [];
-    public bool OverrideUsed { get; set; }
+
+    /// <summary>True once a line took stock below zero under the approver's override (BR-03). Only a strategy sets it, through <see cref="NoteOverrideUsed"/>; the engine hands it to <see cref="StockDocument.MarkPosted"/>, whose event carries it to the audit row.</summary>
+    public bool OverrideUsed { get; private set; }
+
+    public void NoteOverrideUsed() => OverrideUsed = true;
 
     /// <param name="balanceAfter">What the product holds in the warehouse right after this movement: the balance AFTER the strategy applied the line. It is loaded under the (warehouse, product) lock and saved in the same transaction as the entry, so no other posting can slip in between.</param>
     public void AddEntry(StockDocumentLine line, decimal qtyDelta, decimal balanceAfter, decimal unitCost, LedgerReason reason) =>

@@ -334,12 +334,31 @@ public class PurchaseOrderAuditRowsTests(ApiFixture fixture) : IAsyncLifetime
         Assert.Equal(1, await fixture.Database.ScalarAsync<int>("SELECT COUNT(*) FROM AuditLogs WHERE Action = @a AND EntityId = @no", ("@a", AuditActions.PurchaseOrderClosed), ("@no", order.No)));
         Assert.Equal(Expect(Admin, "purchase-order.closed", order.No, StatusOnly("Approved"), $$"""{"Status":"Closed","CloseKind":"Received","Receipt":"{{last.No}}"}"""), trail[2]);
 
-        // The order of the two rows is pinned too: the Closed row of the order is staged by AfterPost, BEFORE the handler stages the Posted row of the receipt, so it has the lower Id (DDD-17 must not swap them
-        // without saying so).
+        // The order of the two rows is pinned too: the Closed row of the order has the lower Id, as on main before DDD-17 (since then the order raises its close before the engine posts the receipt, and the dispatcher
+        // writes the rows in the order they were raised).
         var posted = Assert.Single(await RowsAsync(AuditEntities.StockDocument, last.No), r => r.Action == AuditActions.DocumentPosted);
         var closed = Assert.Single(await RowsAsync(AuditEntities.PurchaseOrder, order.No), r => r.Action == AuditActions.PurchaseOrderClosed);
         Assert.True(closed.Id < posted.Id, $"Closed row {closed.Id}, Posted row {posted.Id}");
         Assert.NotEqual(first.No, last.No);
+    }
+
+    [Fact]
+    public async Task The_Posted_row_of_the_receipt_that_closes_the_order_is_written_from_Submitted_with_no_override_and_a_later_reversal_writes_one_row_for_the_receipt_and_none_for_the_order()
+    {
+        var (product, order) = await ApprovedOrderAsync(10m);
+        var last = await ReceiveAsync(order, product, 10m);
+        var orderRows = (await RowsAsync(AuditEntities.PurchaseOrder, order.No)).Count;
+
+        _ = (await _p.Stock.Admin.Documents.ReverseAsync(last.Id, "  Receipt keyed against the wrong order  ")).ShouldBeOk();
+
+        var rows = await RowsAsync(AuditEntities.StockDocument, last.No);
+        var posted = Assert.Single(rows, r => r.Action == AuditActions.DocumentPosted);
+        var reversed = Assert.Single(rows, r => r.Action == AuditActions.DocumentReversed);
+        Assert.Equal((StatusOnly("Submitted"), """{"Status":"Posted","OverrideUsed":false}"""), (posted.Before, posted.After));   // a receipt of this size needs no approval
+        Assert.Equal((Admin, StatusOnly("Posted"), """{"Status":"Reversed","Reason":"Receipt keyed against the wrong order"}"""), (reversed.Actor, reversed.Before, reversed.After));
+        Assert.True(posted.Id < reversed.Id);
+        Assert.Equal(orderRows, (await RowsAsync(AuditEntities.PurchaseOrder, order.No)).Count);   // a reversal never reopens the order and writes nothing on it
+        Assert.Equal(PurchaseOrderStatus.Closed, (await _p.ReadAsync(order.Id)).Status);
     }
 
     // ===== who sees the amounts =====

@@ -7,8 +7,9 @@ namespace Ims.Application.Features.Sales;
 /// handlers did before: the same action, entity type, entity id (the order number), the same Before and After keys in the same order, the same <see cref="AuditFields"/> tag on the selling amount (so the scrubber
 /// still withholds it from a caller without <c>so.manage</c>), and the actor and the time are read from the current user and the clock at this moment, as <c>AuditTrail.Record</c> does.
 /// <para>
-/// Not here: the price-change row (<c>SalesOrderPriceAudit</c>, which needs the price list and runs before the save, so Create and Update dispatch the events first to keep Created before PriceChanged), and the
-/// row for an order that posting closes as fully delivered, which <c>SalesDeliveryPosting</c> still writes itself (it moves with DDD-17). The event of that close is skipped below, or the row would be written twice.
+/// Not here: the price-change row (<c>SalesOrderPriceAudit</c>, which needs the price list and runs before the save, so Create and Update dispatch the events first to keep Created before PriceChanged). The close of
+/// an order by posting (kind Delivered) is here since DDD-17: the order raises it before the delivery raises its own posting, so its row keeps its place before the delivery's Posted row, and it prints the delivery
+/// where a close short prints the reason.
 /// </para>
 /// </summary>
 public sealed class SalesOrderAuditSubscriber(IAuditTrail audit) : IAppService,
@@ -66,9 +67,11 @@ public sealed class SalesOrderAuditSubscriber(IAuditTrail audit) : IAppService,
 
     public Task HandleAsync(SalesOrderClosed domainEvent, CancellationToken ct)
     {
-        // Posting the last delivery closes the order as Delivered and SalesDeliveryPosting writes that row itself, in its place in the order of the rows (before the delivery's own Posted row). Until DDD-17
-        // moves it here, handling that event as well would write the row twice.
-        if (domainEvent.Kind == SalesOrderCloseKind.Delivered) return Task.CompletedTask;
+        if (domainEvent.Kind == SalesOrderCloseKind.Delivered)
+        {
+            audit.Record(AuditActions.SalesOrderClosed, AuditEntities.SalesOrder, domainEvent.No, new { Status = domainEvent.StatusBefore }, new { Status = domainEvent.StatusAfter, CloseKind = domainEvent.Kind, Delivery = domainEvent.Delivery });
+            return Task.CompletedTask;
+        }
 
         audit.Record(AuditActions.SalesOrderClosed, AuditEntities.SalesOrder, domainEvent.No, new { Status = domainEvent.StatusBefore }, new { Status = domainEvent.StatusAfter, CloseKind = domainEvent.Kind, domainEvent.Reason });
         return Task.CompletedTask;

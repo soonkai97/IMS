@@ -4,7 +4,7 @@ using Ims.Domain;
 namespace Ims.Application.Features.Purchasing;
 
 public sealed class LinkedReceiptPosting(IReadRepository<PurchaseOrder> orders, IPurchaseOrderReceiving receiving, IModuleSwitches modules, ITransactionLocker locker, ICurrentUser current,
-    IClock clock, IAuditTrail audit, ICallerPermissions caller) : IDocumentLinkPosting, IAppService
+    IClock clock, ICallerPermissions caller) : IDocumentLinkPosting, IAppService
 {
     public DocumentLinkKind Kind => DocumentLinkKind.PurchaseOrder;
 
@@ -22,21 +22,17 @@ public sealed class LinkedReceiptPosting(IReadRepository<PurchaseOrder> orders, 
 
         var received = await receiving.ReceivedAsync(key, ct);
         var thisReceipt = document.Lines.Where(l => l.PurchaseOrderLineNo is not null).Select(l => new ReceiptQuantity(l.PurchaseOrderLineNo!.Value, l.Qty, l.BaseQty)).ToList();
-        var over = PurchaseOrderQuantities.OverReceipts(order.Lines, received, thisReceipt);
+        var over = order.OverReceipts(received, thisReceipt);
         if (over.Count > 0) throw mayRead ? OverReceiptFor(order, over) : new ConflictException(Messages.ReceiptOverRemaining);
 
-        var fullyReceived = order.Lines.All(line =>
-            PurchaseOrderQuantities.Remaining(line.BaseQty, received.GetValueOrDefault(line.LineNo).BaseQty + thisReceipt.Where(q => q.LineNo == line.LineNo).Sum(q => q.BaseQty)) == 0m);
-        return new LinkedPosting(order, fullyReceived);
+        return new LinkedPosting(order, received, thisReceipt);
     }
 
-    public void AfterPost(LinkedPostingState? state, StockDocument document)
+    public void CloseOrder(LinkedPostingState? state, StockDocument document, DateTime postedAt)
     {
-        if (state is not LinkedPosting { FullyReceived: true, Order: var order }) return;
-        var before = order.Status;
-        order.CloseReceived(current.UserId, document.No, clock.UtcNow);
-        audit.Record(AuditActions.PurchaseOrderClosed, AuditEntities.PurchaseOrder, order.No, new { Status = before },
-            new { order.Status, order.CloseKind, Receipt = document.No });
+        if (state is not LinkedPosting { Order: var order, Received: var received, ThisReceipt: var thisReceipt }) return;
+        // The order decides from what it was told under its lock whether this receipt brings in the last quantity, and raises the event its audit row comes from. As before, the close takes its own reading of the clock.
+        order.CloseIfFullyReceived(received, thisReceipt, current.UserId, document.No, clock.UtcNow);
     }
 
     private static OverReceiptException OverReceiptFor(PurchaseOrder order, IReadOnlyList<OverReceipt> over)

@@ -44,7 +44,7 @@ public sealed class ReturnPosting(IReadRepository<StockDocument> documents, IRet
             lines.Select(x => new OverReturnLine(x.Over.LineNo, x.Sku, x.Uom, x.Over.Original, x.Over.Returned, x.Over.Remaining, x.Over.Requested)).ToList());
     }
 
-    public void AfterPost(LinkedPostingState? state, StockDocument document)
+    public void CloseOrder(LinkedPostingState? state, StockDocument document, DateTime postedAt)
     {
         // Nothing to close: the returned quantity is computed from the Posted returns, never stored.
     }

@@ -368,12 +368,50 @@ public class SalesOrderAuditRowsTests(ApiFixture fixture) : IAsyncLifetime
         Assert.Equal(1, await fixture.Database.ScalarAsync<int>("SELECT COUNT(*) FROM AuditLogs WHERE Action = @a AND EntityId = @no", ("@a", AuditActions.SalesOrderClosed), ("@no", order.No)));
         Assert.Equal(Expect(Admin, "sales-order.closed", order.No, StatusOnly("Approved"), $$"""{"Status":"Closed","CloseKind":"Delivered","Delivery":"{{last.No}}"}"""), trail[2]);
 
-        // The order of the two rows is pinned too: the Closed row of the order is staged by AfterPost, BEFORE the handler stages the Posted row of the delivery, so it has the lower Id (DDD-17 must not swap them
-        // without saying so; its card in the roadmap expects the opposite order).
+        // The order of the two rows is pinned too: the Closed row of the order has the lower Id, as on main before DDD-17 (since then the order raises its close before the engine posts the delivery, and the dispatcher
+        // writes the rows in the order they were raised).
         var posted = Assert.Single(await RowsAsync(AuditEntities.StockDocument, last.No), r => r.Action == AuditActions.DocumentPosted);
         var closed = Assert.Single(await RowsAsync(AuditEntities.SalesOrder, order.No), r => r.Action == AuditActions.SalesOrderClosed);
         Assert.True(closed.Id < posted.Id, $"Closed row {closed.Id}, Posted row {posted.Id}");
         Assert.NotEqual(first.No, last.No);
+    }
+
+    [Fact]
+    public async Task The_Posted_row_of_the_delivery_that_closes_the_order_is_written_from_Submitted_with_no_override_and_a_later_reversal_writes_one_row_for_the_delivery_and_none_for_the_order()
+    {
+        var (product, order) = await ApprovedOrderAsync(10m, onHand: 50m);
+        var last = await DeliverAsync(order, product, 10m);
+        var orderRows = (await RowsAsync(AuditEntities.SalesOrder, order.No)).Count;
+
+        _ = (await _s.Admin.Documents.ReverseAsync(last.Id, "  Delivered to the wrong customer  ")).ShouldBeOk();
+
+        var rows = await RowsAsync(AuditEntities.StockDocument, last.No);
+        var posted = Assert.Single(rows, r => r.Action == AuditActions.DocumentPosted);
+        var reversed = Assert.Single(rows, r => r.Action == AuditActions.DocumentReversed);
+        Assert.Equal((Admin, StatusOnly("Submitted"), """{"Status":"Posted","OverrideUsed":false}"""), (posted.Actor, posted.Before, posted.After));
+        Assert.Equal((Admin, StatusOnly("Posted"), """{"Status":"Reversed","Reason":"Delivered to the wrong customer"}"""), (reversed.Actor, reversed.Before, reversed.After));
+        Assert.True(posted.Id < reversed.Id);
+        Assert.Equal(orderRows, (await RowsAsync(AuditEntities.SalesOrder, order.No)).Count);   // a reversal never reopens the order and writes nothing on it
+        Assert.Equal(SalesOrderStatus.Closed, (await _s.ReadAsync(order.Id)).Status);
+    }
+
+    [Fact]
+    public async Task A_last_delivery_that_is_refused_at_posting_for_short_stock_closes_nothing_and_writes_no_row_on_the_order_or_the_delivery()
+    {
+        var (product, order) = await ApprovedOrderAsync(10m, onHand: 10m);
+        var draft = (await _s.Clerk.SalesOrders.CreateDeliveryAsync(order.Id)).Data<DocumentDto>();
+        var saved = (await _s.Clerk.Documents.UpdateAsync(draft.Id, new DocumentSaveRequest(draft.WarehouseId, draft.PartnerId, IssuePurpose.Sale, null, [new DocumentLineInput(product.Id, 10m, null, null, null, null, 1)]), draft.ConcurrencyToken)).Data<DocumentDto>();
+        var submitted = (await _s.Clerk.Documents.SubmitAsync(saved.Id, saved.ConcurrencyToken)).Data<DocumentDto>();
+        if (submitted.RequiresApproval) (await Stock.ApproverFor(submitted).Documents.ApproveAsync(submitted.Id, submitted.ConcurrencyToken)).ShouldBeOk();
+        _ = await Stock.IssueAsync(_s.Warehouse, new Line(product.Id, 5m));   // the stock goes elsewhere first: 5 are left for the 10
+        var ready = (await _s.Admin.Documents.GetAsync(submitted.Id)).Data<DocumentDto>();
+
+        var refused = await _s.Admin.Documents.PostAsync(ready.Id, ready.ConcurrencyToken);
+
+        Assert.False(refused.IsSuccess);
+        Assert.Equal(SalesOrderStatus.Approved, (await _s.ReadAsync(order.Id)).Status);
+        Assert.Equal(["sales-order.created", "sales-order.submitted"], (await TrailAsync(order)).Select(r => r.Action));
+        Assert.DoesNotContain(await RowsAsync(AuditEntities.StockDocument, ready.No), r => r.Action == AuditActions.DocumentPosted);
     }
 
     // ===== who sees the amounts =====

@@ -14,7 +14,7 @@ public sealed class IssuePostingStrategy : IPostingStrategy
             if (!ctx.CanOverrideNegative)
                 throw new DomainException(Messages.NegativeNeedsSupervisor);
             BusinessRules.Ensure(new ReasonRequiredRule(ctx.OverrideReason, Messages.NegativeNeedsReason));
-            ctx.OverrideUsed = true;
+            ctx.NoteOverrideUsed();
         }
 
         var cost = balance.Issue(line.BaseQty, allowNegative: true);
