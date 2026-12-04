@@ -39,11 +39,17 @@ public class StockDocumentAuditRowsTests(ApiFixture fixture) : IAsyncLifetime
         foreach (var module in new[] { "sales", "returns" })
             await fixture.Database.ExecuteAsync("INSERT SystemSetting ([Key], [Value]) VALUES (@k, N'true')", ("@k", $"Module.{module}"));
         _s = _p.Stock;
+        _firstDocumentId = await fixture.Database.ScalarAsync<int>("SELECT ISNULL(MAX(Id), 0) FROM StockDocument");
     }
+
+    private int _firstDocumentId;
 
     public async Task DisposeAsync()
     {
         await Sales.SalesScenario.ResetAsync(fixture);
+        // The documents left open here (Draft, Submitted, Approved) are closed, so a later test that counts what waits for a review does not see them.
+        await fixture.Database.ExecuteAsync("UPDATE StockDocument SET Status = @cancelled WHERE Id > @first AND Status IN (@draft, @submitted, @approved)",
+            ("@cancelled", (int)DocumentStatus.Cancelled), ("@first", _firstDocumentId), ("@draft", (int)DocumentStatus.Draft), ("@submitted", (int)DocumentStatus.Submitted), ("@approved", (int)DocumentStatus.Approved));
         // The migration tests take the shared database down past the link migrations, and those refuse while any document or line carries a link (the returns, the receipt and the delivery made here): leave none behind.
         await fixture.Database.ExecuteAsync("UPDATE StockDocument SET ReturnOfDocumentId = NULL, SalesOrderId = NULL, PurchaseOrderId = NULL WHERE ReturnOfDocumentId IS NOT NULL OR SalesOrderId IS NOT NULL OR PurchaseOrderId IS NOT NULL");
         await fixture.Database.ExecuteAsync("UPDATE StockDocumentLine SET ReturnOfLineNo = NULL, SalesOrderLineNo = NULL, PurchaseOrderLineNo = NULL WHERE ReturnOfLineNo IS NOT NULL OR SalesOrderLineNo IS NOT NULL OR PurchaseOrderLineNo IS NOT NULL");
