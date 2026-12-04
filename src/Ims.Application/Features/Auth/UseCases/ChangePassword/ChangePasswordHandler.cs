@@ -3,10 +3,10 @@ namespace Ims.Application.Features.Auth;
 
 /// <summary>
 /// A signed-in user changes their own password. A wrong current password counts as a failed login (so a stolen token cannot be used
-/// to guess it), and a successful change ends every session of the user.
+/// to guess it), and a successful change ends every session of the user. The row of the change is written by the audit subscriber for the user's event, in the name of the person.
 /// </summary>
 public sealed class ChangePasswordHandler(IRepository<User> users, IRepository<RefreshToken> tokens, IPasswordHasher hasher, ICurrentUser current,
-    IClock clock, IUnitOfWork uow, IAuditTrail audit) : ICommandHandler<ChangePasswordCommand, Unit>
+    IClock clock, IUnitOfWork uow) : ICommandHandler<ChangePasswordCommand, Unit>
 {
     public async Task<Unit> HandleAsync(ChangePasswordCommand cmd, CancellationToken ct)
     {
@@ -21,10 +21,8 @@ public sealed class ChangePasswordHandler(IRepository<User> users, IRepository<R
             throw new ValidationException(Messages.CurrentPasswordWrong);
         }
 
-        user.ChangePasswordHash(hasher.Hash(cmd.Body.NewPassword));
-        user.RegisterSuccessfulLogin();
+        user.ChangePassword(hasher.Hash(cmd.Body.NewPassword));
         foreach (var token in await tokens.ListAsync(new ActiveRefreshTokensOfUserSpec(user.Id, now), ct)) token.Revoke(now);
-        audit.Record(AuditActions.PasswordChanged, AuditEntities.User, user.PublicId.ToString(), actor: user.Username);
         await uow.SaveChangesAsync(ct);
         return Unit.Value;
     }

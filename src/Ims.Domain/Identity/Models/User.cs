@@ -2,7 +2,8 @@ namespace Ims.Domain;
 
 /// <summary>
 /// A person who signs in (ADR roles-permissions): profile, one role, warehouse scope and the lockout counters of AUTH-01. It is an aggregate root (DDD-15): <see cref="MarkCreated"/> and <see cref="Update"/> raise an event
-/// after a valid change, which a subscriber turns into the audit row. No event carries a password, a hash or a token.
+/// after a valid change, which a subscriber turns into the audit row. No event carries a password, a hash or a token. It also decides a sign-in (<see cref="Authenticate"/>, <see cref="CompleteSignIn"/>) and the change
+/// of the own password (<see cref="ChangePassword"/>); the rows of those are events too, in the name of the person (nobody is signed in when a person signs in).
 /// </summary>
 public sealed class User : AggregateRoot
 {
@@ -94,6 +95,61 @@ public sealed class User : AggregateRoot
     public bool IsAdministrator => IsActive && Role.Administers;
 
     public bool IsLockedOut(DateTime utcNow) => LockoutUntil is { } until && until > utcNow;
+    /// <summary>
+    /// Whole minutes until the lock ends, counted up and never below one while the lock is on (the sentence "try again in N minutes" names it); 0 when the account is not locked at <paramref name="utcNow"/>.
+    /// </summary>
+    public int LockoutMinutesLeft(DateTime utcNow) =>
+        LockoutUntil is { } until && until > utcNow ? (int)Math.Max(1, Math.Ceiling((until - utcNow).TotalMinutes)) : 0;
+
+    /// <summary>
+    /// AUTH-01: decides a sign-in attempt from the account and the one fact the caller computed, whether the password was right (<paramref name="passwordAccepted"/>); the domain never sees the plain password.
+    /// The order of the checks is the order the sign-in always had: an inactive account first (nothing changes, nothing is raised), then a lock (refused whatever the password was; raises
+    /// <see cref="LoginRefusedWhileLocked"/>), then a wrong password (counted by <see cref="RegisterFailedLogin"/>; raises <see cref="LoginFailed"/>, or <see cref="AccountLockedOut"/> when the account carries a lock
+    /// afterwards, which includes a lock of an earlier run that no sign-in has cleared yet). A right password changes nothing and raises nothing: the caller still has to read the rights, and only
+    /// <see cref="CompleteSignIn"/> resets the counters, so a person whose role is gone leaves no trace. The caller verifies the password BEFORE it calls this, against a dummy hash for an account that cannot
+    /// sign in, so that every refusal costs one verify; this method decides, it never hashes.
+    /// </summary>
+    public LoginDecision Authenticate(bool passwordAccepted, DateTime utcNow)
+    {
+        if (!IsActive) return LoginDecision.Inactive;
+        if (IsLockedOut(utcNow))
+        {
+            Raise(new LoginRefusedWhileLocked(PublicId, Username));
+            return LoginDecision.LockedOut;
+        }
+        if (passwordAccepted) return LoginDecision.PasswordAccepted;
+
+        RegisterFailedLogin(utcNow);
+        if (LockoutUntil is null)
+        {
+            Raise(new LoginFailed(PublicId, Username));
+            return LoginDecision.WrongPassword;
+        }
+        Raise(new AccountLockedOut(PublicId, Username));
+        return LoginDecision.WrongPasswordAndLockout;
+    }
+
+    /// <summary>
+    /// The person is in: clears the failed count and the lock, and raises <see cref="LoginSucceeded"/>. Called after <see cref="Authenticate"/> said <see cref="LoginDecision.PasswordAccepted"/> and the rights
+    /// for the token were read; not before, so that an account with no live role is refused with nothing written.
+    /// </summary>
+    public void CompleteSignIn()
+    {
+        RegisterSuccessfulLogin();
+        Raise(new LoginSucceeded(PublicId, Username));
+    }
+
+    /// <summary>
+    /// A signed-in person changes their own password: stores the new hash, clears the failed count and the lock (a person who knows the current password is not locked out), and raises
+    /// <see cref="UserPasswordChanged"/>. An administrator's reset goes through <see cref="Update"/> and raises nothing of its own.
+    /// </summary>
+    /// <param name="passwordHash">Already hashed by the infrastructure.</param>
+    public void ChangePassword(string passwordHash)
+    {
+        ChangePasswordHash(passwordHash);
+        RegisterSuccessfulLogin();
+        Raise(new UserPasswordChanged(PublicId, Username));
+    }
 
     /// <summary>AUTH-01: the fifth wrong password in a row locks the account for a while.</summary>
     public void RegisterFailedLogin(DateTime utcNow)
