@@ -60,7 +60,7 @@
     "jest": "^30.0.0",
     "jest-environment-jsdom": "^30.0.0",
     "jest-preset-angular": "^17.0.3",
-    "lint-staged": "^17.6.1",
+    "lint-staged": "^17.6.3",
     "nswag": "^14.8.0",
     "nx": "24.1.1",
     "prettier": "~3.10.1",
