@@ -100,7 +100,7 @@ public class PostLinkedReceiptTests(ApiFixture fixture) : IAsyncLifetime
         var line = body.RootElement.GetProperty("lines").EnumerateArray().Single();
         Assert.Equal((1, _a.Sku, 10m, 6m, 4m, 6m), (line.GetProperty("lineNo").GetInt32(), line.GetProperty("sku").GetString(), line.GetProperty("ordered").GetDecimal(),
             line.GetProperty("received").GetDecimal(), line.GetProperty("remaining").GetDecimal(), line.GetProperty("requested").GetDecimal()));
-        Assert.DoesNotContain("2.00", refused.Body); // quantities only: no price in the answer
+        Assert.False(BodyFigures.Shows(refused.Body, "2.00")); // quantities only: no price in the answer
         Assert.Equal(ledgerBefore, (await _p.Stock.LedgerAsync(_a.Id, order.WarehouseId)).Count);
         Assert.Equal(DocumentStatus.Submitted, (await _p.Stock.GetAsync(second.Id)).Status);
 

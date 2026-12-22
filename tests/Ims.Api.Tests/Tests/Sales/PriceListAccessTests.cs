@@ -124,9 +124,9 @@ public class PriceListAccessTests(ApiFixture fixture) : IAsyncLifetime
 
         Assert.Contains(AuditActions.PriceListCreated, blind);   // the event is there
         Assert.DoesNotContain("ListPriceChanges", blind);
-        Assert.DoesNotContain("7.77", blind);
+        Assert.False(BodyFigures.Shows(blind, "7.77"));   // not a bare substring: the audit timestamp "...:37.7714613Z" contains "7.77"
         Assert.Contains("ListPriceChanges", sighted);
         Assert.Contains("SEE-ME", sighted);
-        Assert.Contains("7.77", sighted);
+        Assert.True(BodyFigures.Shows(sighted, "7.77"));
     }
 }
