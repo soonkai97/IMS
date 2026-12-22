@@ -200,7 +200,7 @@ public class StockBalanceTests
         var cost = balance.Issue(Q(5m), allowNegative: true);
 
         Assert.Equal(-2m, balance.QtyOnHand);
-        Assert.Equal(2m, cost);
+        Assert.Equal(2m, cost.Value);
     }
 
     [Theory]

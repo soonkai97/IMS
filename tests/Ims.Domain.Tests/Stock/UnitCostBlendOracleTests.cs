@@ -1,5 +1,6 @@
 using System.Globalization;
 using Ims.Domain.Tests.Stock.Oracle;
+using static Ims.Domain.Tests.TestData;
 
 namespace Ims.Domain.Tests.Stock;
 
