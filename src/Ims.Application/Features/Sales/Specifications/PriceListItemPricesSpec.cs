@@ -6,5 +6,5 @@ namespace Ims.Application.Features.Sales;
 public sealed class PriceListItemPricesSpec : Specification<PriceListItem, PriceListItemPrice>
 {
     public PriceListItemPricesSpec(int priceListId, IReadOnlyCollection<int> productIds) =>
-        Query.Where(i => i.PriceListId == priceListId && productIds.Contains(i.ProductId)).AsNoTracking().Select(i => new PriceListItemPrice(i.ProductId, i.UomId, i.ListPrice));
+        Query.Where(i => i.PriceListId == priceListId && productIds.Contains(i.ProductId)).AsNoTracking().Select(i => new PriceListItemPrice(i.ProductId, i.UomId, i.ListPrice.Value));
 }

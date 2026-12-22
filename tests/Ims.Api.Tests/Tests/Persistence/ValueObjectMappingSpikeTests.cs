@@ -194,7 +194,7 @@ public class ValueObjectMappingSpikeTests(ApiFixture fixture) : IAsyncLifetime
         await using var today = Today();
 
         var spec = SpecificationEvaluator.Default.GetQuery(today.Set<PriceListItem>(), new PriceListItemPricesSpec(listId, productIds));
-        var withDecimal = today.Set<PriceListItem>().Where(i => i.PriceListId == listId && productIds.Contains(i.ProductId)).AsNoTracking().Select(i => new PriceListItemPrice(i.ProductId, i.UomId, i.ListPrice));
+        var withDecimal = today.Set<PriceListItem>().Where(i => i.PriceListId == listId && productIds.Contains(i.ProductId)).AsNoTracking().Select(i => new PriceListItemPrice(i.ProductId, i.UomId, i.ListPrice.Value));
         // The row type of the lookup keeps its decimal (the wire and the callers do not change): the member is read from the object the converter made, in the last Select, which EF runs on the client.
         var withMoney = chosen.Set<MoneyPriceListItem>().Where(i => i.PriceListId == listId && productIds.Contains(i.ProductId)).AsNoTracking().Select(i => new PriceListItemPrice(i.ProductId, i.UomId, i.ListPrice.Value));
 

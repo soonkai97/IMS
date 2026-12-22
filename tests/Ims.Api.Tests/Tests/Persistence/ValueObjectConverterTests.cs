@@ -1,5 +1,6 @@
 using Ims.Domain;
 using Ims.Infrastructure.Persistence;
+using DomainMoney = Ims.Domain.Money;
 
 namespace Ims.Api.Tests.Tests.Persistence;
 
@@ -50,10 +51,10 @@ public class ValueObjectConverterTests
     [InlineData("999999999.99", "999999999.99")]
     public void A_money_goes_to_the_column_with_two_places_and_comes_back_as_the_same_value(string text, string column)
     {
-        var price = Money.Rounded(decimal.Parse(text, System.Globalization.CultureInfo.InvariantCulture));
+        var price = DomainMoney.Rounded(decimal.Parse(text, System.Globalization.CultureInfo.InvariantCulture));
 
         var toColumn = (decimal)_money.ConvertToProvider(price)!;
-        var back = (Money)_money.ConvertFromProvider(toColumn)!;
+        var back = (DomainMoney)_money.ConvertFromProvider(toColumn)!;
 
         Assert.Equal(column, toColumn.ToString(System.Globalization.CultureInfo.InvariantCulture));
         Assert.Equal(price, back);
@@ -68,7 +69,7 @@ public class ValueObjectConverterTests
     [InlineData("99999999999999.99", "99999999999999.99")]
     public void A_column_value_loads_as_a_money_rounded_to_a_cent_and_never_throws(string stored, string text)
     {
-        var back = (Money)_money.ConvertFromProvider(decimal.Parse(stored, System.Globalization.CultureInfo.InvariantCulture))!;
+        var back = (DomainMoney)_money.ConvertFromProvider(decimal.Parse(stored, System.Globalization.CultureInfo.InvariantCulture))!;
 
         Assert.Equal(text, back.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
     }

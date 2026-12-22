@@ -2,6 +2,7 @@ using Ims.Api.Tests.Support.MoneyMapping;
 using Ims.Domain;
 using Ims.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using DomainMoney = Ims.Domain.Money;
 
 namespace Ims.Api.Tests.Tests.Persistence;
 
@@ -21,7 +22,7 @@ public class PriceListItemMoneyMappingTests
 
         var property = db.Model.FindEntityType(typeof(PriceListItem))!.FindProperty(nameof(PriceListItem.ListPrice))!;
 
-        Assert.Equal(typeof(Money), property.ClrType);
+        Assert.Equal(typeof(DomainMoney), property.ClrType);
         Assert.IsType<MoneyConverter>(property.GetValueConverter());
         Assert.Equal("decimal(18,2)", property.GetColumnType());
     }
