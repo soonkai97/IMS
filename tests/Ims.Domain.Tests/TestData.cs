@@ -64,10 +64,25 @@ public static class TestData
         return product;
     }
 
-    public static StockDocumentLine NewLine(Product product, DocumentType type, decimal qty, decimal? unitCost = null, int? uomId = null, int lineId = 0)
+    public static StockDocumentLine NewLine(Product product, DocumentType type, decimal qty, decimal? unitCost = null, int? uomId = null, int lineId = 0, bool costFromAverage = false)
     {
-        var line = StockDocumentLine.Create(product, type, qty, uomId, unitCost, null);
+        var line = StockDocumentLine.Create(product, type, qty, uomId, unitCost, null, costFromAverage);
         return lineId == 0 ? line : line.WithId(lineId);
+    }
+
+    /// <summary>A line of a document made from an order: the order line it names and its price.</summary>
+    public static StockDocumentLine NewLinkedLine(Product product, DocumentType type, decimal qty, decimal? unitCost, int? purchaseOrderLineNo = null, int? salesOrderLineNo = null) =>
+        StockDocumentLine.Create(product, type, qty, null, unitCost, null, costFromAverage: false, purchaseOrderLineNo: purchaseOrderLineNo, salesOrderLineNo: salesOrderLineNo);
+
+    /// <summary>A line of a return, naming the line of the original it returns and, for a customer return, the cost the goods left at.</summary>
+    public static StockDocumentLine NewReturnLine(Product product, DocumentType type, decimal qty, int? uomId, int returnOfLineNo, decimal originalUnitCost) =>
+        StockDocumentLine.CreateReturn(product, type, qty, uomId, null, returnOfLineNo, originalUnitCost);
+
+    /// <summary>Gives a stock document its number (the text of a stored one) and returns the same instance.</summary>
+    public static StockDocument Numbered(this StockDocument doc, string no)
+    {
+        doc.AssignNumber(no);
+        return doc;
     }
 
     /// <summary>A Draft receipt with the given (product, qty, cost) lines. Lines get ids 1..n in the order given.</summary>
