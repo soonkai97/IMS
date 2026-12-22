@@ -52,7 +52,7 @@ Rules that span entities are domain services, not handler code: `PostingEngine` 
 `DocumentActionPolicy` (the `allowedActions` the UI shows AND the ownership guards the commands enforce, so a listed action is one the API accepts),
 `StockAvailabilityPolicy`, `CostingPolicy`. They are pure and unit-tested without a database.
 
-The plan to take the Domain to full tactical DDD (value objects, aggregate roots, domain events with audit as the first subscriber, decisions moved out of handlers), as small test-first slices with the constraints every slice keeps, is in [ddd-roadmap.md](ddd-roadmap.md).
+The plan to take the Domain to full tactical DDD (value objects, aggregate roots, domain events with audit as the first subscriber, decisions moved out of handlers), as small test-first slices with the constraints every slice keeps, is in [ddd-roadmap.md](ddd-roadmap.md). How a value object is stored (a value converter on the property, same column, no migration, no complex property; the audit writes the provider value) is decided in [adr-value-objects-persistence.md](adr-value-objects-persistence.md).
 
 ## Public ids
 
