@@ -68,8 +68,8 @@ public class PriceListTests
         var item = Item(5, 2.5m);
         var carton = Item(5, 30m, CartonId);
 
-        Assert.Equal((5, PcsId, 2.5m), (item.ProductId, item.UomId, item.ListPrice));
-        Assert.Equal((CartonId, 30m), (carton.UomId, carton.ListPrice)); // a price per carton is a price per carton
+        Assert.Equal((5, PcsId, 2.5m), (item.ProductId, item.UomId, item.ListPrice.Value));
+        Assert.Equal((CartonId, 30m), (carton.UomId, carton.ListPrice.Value)); // a price per carton is a price per carton
     }
 
     [Theory]
@@ -85,8 +85,8 @@ public class PriceListTests
     {
         Assert.Equal(Messages.PriceTooPrecise, Assert.Throws<DomainException>(() => Item(1, 1.005m)).Message);
         Assert.Equal(Messages.PriceTooLarge, Assert.Throws<DomainException>(() => Item(1, Limits.MaxUnitCost + 0.01m)).Message);
-        Assert.Equal(Limits.MaxUnitCost, Item(1, Limits.MaxUnitCost).ListPrice);
-        Assert.Equal(0.01m, Item(1, 0.01m).ListPrice);
+        Assert.Equal(Limits.MaxUnitCost, Item(1, Limits.MaxUnitCost).ListPrice.Value);
+        Assert.Equal(0.01m, Item(1, 0.01m).ListPrice.Value);
     }
 
     [Fact]
@@ -133,7 +133,7 @@ public class PriceListTests
 
         Assert.Same(kept, list.Items[0]);
         Assert.Same(repriced, list.Items[1]);
-        Assert.Equal(2.5m, repriced.ListPrice);
+        Assert.Equal(2.5m, repriced.ListPrice.Value);
         Assert.Same(added, list.Items[2]);
         Assert.DoesNotContain(removed, list.Items);
     }
@@ -159,7 +159,7 @@ public class PriceListTests
         var inactive = NewProduct(active: false);
 
         Assert.Throws<DomainException>(() => PriceListItem.Create(inactive, null, 1m));
-        Assert.Equal(1m, PriceListItem.Create(inactive, null, 1m, requireUsable: false).ListPrice);
+        Assert.Equal(1m, PriceListItem.Create(inactive, null, 1m, requireUsable: false).ListPrice.Value);
         Assert.Throws<DomainException>(() => PriceListItem.Create(inactive, null, 0m, requireUsable: false)); // every other rule still holds
     }
 }

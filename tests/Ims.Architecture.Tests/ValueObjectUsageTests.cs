@@ -29,7 +29,7 @@ public class ValueObjectUsageTests
     /// 76 since DDD-19 (77 before, -1): <c>UomConversion.Factor</c> is a <c>ConversionFactor</c>. Its create and change signatures keep a <c>decimal</c> parameter (the request carries a decimal and the domain validates it).
     /// </para>
     /// </summary>
-    private const int PrimitiveBaseline = 76;
+    private const int PrimitiveBaseline = 75;
 
     // ---- ValueObjectsStayOffTheWire, over the real source ----
 
