@@ -25,10 +25,11 @@ public class ValueObjectUsageTests
     /// 80 since DDD-12 (78 before, +2): <c>PurchaseOrderSummary.Amount</c>, the property and the constructor parameter, for the same reason (the rows of a purchase-order create and update, pinned by <c>PurchaseOrderAuditRowsTests</c>,
     /// print the amount as 12, 12.5 and 12.50, which a <c>Money</c> cannot carry). Same way back: an owner decision, then lower this number by 2 more.
     /// 82 since DDD-16 (80 before, +2): <c>StockDocumentSubmitted.Amount</c>, the property and the constructor parameter. The Submitted row prints the sum of the lines as they hold it: lines loaded from the database and lines valued at the average cost have two places, but a line capped at <c>Limits.MaxLineAmount</c> (a whole number) prints none, and a <c>Money</c> always has two, so carrying one could change a stored row. Same way back: an owner decision, then lower this number by 2 more.
-    /// 81 since DDD-19 (82 before, -1): <c>UomConversion.Factor</c> is a <c>ConversionFactor</c>. Its create and change signatures keep a <c>decimal</c> parameter (the request carries a decimal and the domain validates it).
+    /// 77 since DDD-21 (82 before, -5): <c>StockBalance.Receive</c>, <c>Issue</c> and <c>Unreceive</c>, <c>StockLedgerEntry.Create</c> and <c>PostingContext.AddEntry</c> take <c>Quantity</c> and <c>UnitCost</c>. What stays, on purpose: the <c>StockBalance</c> and <c>StockLedgerEntry</c> properties (level 1: the entity keeps its decimal, DDD-18 and the ADR), and <c>CostingPolicy.BaseUnitCost</c>, which returns a <c>UnitCost</c> but still takes the entered cost per unit and the entered and base quantities as decimals (an entered quantity has any scale, and a base-unit line keeps its base quantity as it was entered; DDD-22 moves them with the line factories).
+    /// 76 since DDD-19 (77 before, -1): <c>UomConversion.Factor</c> is a <c>ConversionFactor</c>. Its create and change signatures keep a <c>decimal</c> parameter (the request carries a decimal and the domain validates it).
     /// </para>
     /// </summary>
-    private const int PrimitiveBaseline = 81;
+    private const int PrimitiveBaseline = 76;
 
     // ---- ValueObjectsStayOffTheWire, over the real source ----
 

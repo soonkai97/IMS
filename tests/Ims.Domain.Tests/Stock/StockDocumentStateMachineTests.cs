@@ -15,8 +15,8 @@ public class StockDocumentStateMachineTests
             case DocumentStatus.Draft: break;
             case DocumentStatus.Submitted: doc.Submit(Submitter, true, Now); break;
             case DocumentStatus.Approved: doc.Submit(Submitter, true, Now); doc.Approve(Approver, false, Now); break;
-            case DocumentStatus.Posted: doc.Submit(Submitter, false, Now); doc.MarkPosted(Approver, Now); break;
-            case DocumentStatus.Reversed: doc.Submit(Submitter, false, Now); doc.MarkPosted(Approver, Now); doc.MarkReversed("wrong supplier", Now, Reverser); break;
+            case DocumentStatus.Posted: doc.Submit(Submitter, false, Now); doc.MarkPosted(Approver, Now, overrideUsed: false); break;
+            case DocumentStatus.Reversed: doc.Submit(Submitter, false, Now); doc.MarkPosted(Approver, Now, overrideUsed: false); doc.MarkReversed("wrong supplier", Now, Reverser); break;
             case DocumentStatus.Cancelled: doc.Cancel("not needed"); break;
         }
         Assert.Equal(status, doc.Status);
@@ -556,7 +556,7 @@ public class StockDocumentStateMachineTests
     {
         var doc = InStatus(DocumentStatus.Approved);
 
-        doc.MarkPosted(Approver, Later);
+        doc.MarkPosted(Approver, Later, overrideUsed: false);
 
         Assert.Equal(DocumentStatus.Posted, doc.Status);
         Assert.Equal(Approver, doc.PostedBy);
@@ -569,7 +569,7 @@ public class StockDocumentStateMachineTests
     {
         var doc = NewSubmittedReceipt(requiresApproval: false);
 
-        doc.MarkPosted(Approver, Later);
+        doc.MarkPosted(Approver, Later, overrideUsed: false);
 
         Assert.Equal(DocumentStatus.Posted, doc.Status);
     }
@@ -579,7 +579,7 @@ public class StockDocumentStateMachineTests
     {
         var doc = NewSubmittedReceipt(requiresApproval: true);
 
-        var ex = Assert.Throws<DomainException>(() => doc.MarkPosted(Approver, Later));
+        var ex = Assert.Throws<DomainException>(() => doc.MarkPosted(Approver, Later, overrideUsed: false));
 
         Assert.Equal(Messages.ApprovalRequiredToPost, ex.Message);
         Assert.Equal(DocumentStatus.Submitted, doc.Status);
@@ -594,7 +594,7 @@ public class StockDocumentStateMachineTests
     {
         var doc = InStatus(status);
 
-        var ex = Assert.Throws<DomainException>(() => doc.MarkPosted(Approver, Later));
+        var ex = Assert.Throws<DomainException>(() => doc.MarkPosted(Approver, Later, overrideUsed: false));
 
         Assert.Equal(Messages.CannotPostInStatus(status), ex.Message);
         Assert.Equal(status, doc.Status);
@@ -605,7 +605,7 @@ public class StockDocumentStateMachineTests
     {
         var doc = NewIssue(2, (NewProduct(), 1m)).ApprovedWithOverride("counted by hand");
 
-        doc.MarkPosted(Approver, Later);
+        doc.MarkPosted(Approver, Later, overrideUsed: false);
 
         Assert.Equal("counted by hand", doc.NegativeStockOverrideReason);
     }
@@ -715,7 +715,7 @@ public class StockDocumentStateMachineTests
         var doc = InStatus(DocumentStatus.Reversed);
 
         Assert.Throws<DomainException>(() => doc.MarkReversed("again", Now, Reverser));
-        Assert.Throws<DomainException>(() => doc.MarkPosted(Approver, Later));
+        Assert.Throws<DomainException>(() => doc.MarkPosted(Approver, Later, overrideUsed: false));
         Assert.Throws<DomainException>(() => doc.Cancel("x"));
         Assert.Equal(DocumentStatus.Reversed, doc.Status);
     }
@@ -726,7 +726,7 @@ public class StockDocumentStateMachineTests
         var doc = InStatus(DocumentStatus.Cancelled);
 
         Assert.Throws<DomainException>(() => doc.Submit(Submitter, false, Later));
-        Assert.Throws<DomainException>(() => doc.MarkPosted(Approver, Later));
+        Assert.Throws<DomainException>(() => doc.MarkPosted(Approver, Later, overrideUsed: false));
         Assert.Equal(DocumentStatus.Cancelled, doc.Status);
     }
 
@@ -737,7 +737,7 @@ public class StockDocumentStateMachineTests
 
         doc.Submit(Submitter, true, Now);
         doc.Approve(Approver, false, Now);
-        doc.MarkPosted(Approver, Now);
+        doc.MarkPosted(Approver, Now, overrideUsed: false);
         doc.MarkReversed("mistake", Now, Reverser);
 
         Assert.Equal(DocumentStatus.Reversed, doc.Status);

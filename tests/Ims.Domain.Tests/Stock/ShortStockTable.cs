@@ -30,7 +30,7 @@ internal static class ShortStockTable
         {
             if (!HasRow) return [];
             var balance = NewBalance(1, Math.Max(OnHand, 0m), 2m);
-            if (OnHand < 0) balance.Issue(-OnHand, allowNegative: true);
+            if (OnHand < 0) balance.Issue(Q(-OnHand), allowNegative: true);
             return [balance];
         }
 

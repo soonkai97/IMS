@@ -41,7 +41,7 @@ internal static class ReturnableTable
     internal static StockDocument Posted(StockDocument doc)
     {
         if (doc.Status == DocumentStatus.Draft) doc.Submitted();
-        doc.MarkPosted(Approver, Now);
+        doc.MarkPosted(Approver, Now, overrideUsed: false);
         return doc;
     }
 

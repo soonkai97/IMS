@@ -26,28 +26,34 @@ public sealed class StockBalance : AuditableEntity
     public Product Product { get; private set; } = null!;
     public Warehouse Warehouse { get; private set; } = null!;
 
+    /// <summary>The stock on hand as a value: any sign, over the whole column (a balance may sit above the bound of a line).</summary>
+    internal Quantity OnHand => Quantity.Balance(QtyOnHand);
+
+    /// <summary>The moving average as a value (BR-05).</summary>
+    internal UnitCost Average => UnitCost.Of(AvgCost);
+
     /// <summary>A zero balance for a product that has never been stocked in the warehouse.</summary>
     public static StockBalance OpenFor(int productId, int warehouseId) => new() { ProductId = productId, WarehouseId = warehouseId };
 
     /// <summary>Increase stock and update the moving weighted-average cost.</summary>
     /// <param name="sourceLineId">The document line the stock comes from; remembered as <see cref="LastReceiptLineId"/>.</param>
-    public void Receive(decimal qty, decimal unitCost, int? sourceLineId = null)
+    public void Receive(Quantity qty, UnitCost unitCost, int? sourceLineId = null)
     {
-        if (qty <= 0) throw new DomainException(Messages.ReceiveQtyPositive);
+        if (!qty.IsPositive) throw new DomainException(Messages.ReceiveQtyPositive);
         // BR-05: the moving average is the one rule of UnitCost.Blend (an empty or negative stock takes the new cost, stock coming in at the average leaves it); the balance still stores decimals.
-        AvgCost = UnitCost.Blend(Quantity.Balance(QtyOnHand), UnitCost.Of(AvgCost), Quantity.Positive(qty, Messages.ReceiveQtyPositive), UnitCost.Of(unitCost)).Value;
-        QtyOnHand += qty;
+        AvgCost = UnitCost.Blend(OnHand, Average, qty, unitCost).Value;
+        QtyOnHand += qty.Value;
         LastReceiptLineId = sourceLineId is > 0 ? sourceLineId : null;
     }
 
     /// <summary>Decrease stock and return the unit cost to book (the current average).</summary>
-    public decimal Issue(decimal qty, bool allowNegative)
+    public UnitCost Issue(Quantity qty, bool allowNegative)
     {
-        if (qty <= 0) throw new DomainException(Messages.IssueQtyPositive);
-        if (!allowNegative && QtyOnHand < qty)
-            throw new InsufficientStockException(ProductId, WarehouseId, QtyOnHand, qty);
-        QtyOnHand -= qty;
-        return AvgCost;
+        if (!qty.IsPositive) throw new DomainException(Messages.IssueQtyPositive);
+        if (!allowNegative && QtyOnHand < qty.Value)
+            throw new InsufficientStockException(ProductId, WarehouseId, QtyOnHand, qty.Value);
+        QtyOnHand -= qty.Value;
+        return Average;
     }
 
     /// <summary>
@@ -67,13 +73,13 @@ public sealed class StockBalance : AuditableEntity
     /// </summary>
     /// <param name="lineId">The receipt line being taken back.</param>
     /// <param name="posted">What the receipt did to the average when it posted; null for a receipt posted before that was recorded.</param>
-    public void Unreceive(decimal qty, decimal unitCost, int lineId, AverageCostChange? posted, bool allowNegative)
+    public void Unreceive(Quantity qty, UnitCost unitCost, int lineId, AverageCostChange? posted, bool allowNegative)
     {
-        if (qty <= 0) throw new DomainException(Messages.ReceiveQtyPositive);
-        if (!allowNegative && QtyOnHand < qty)
-            throw new InsufficientStockException(ProductId, WarehouseId, QtyOnHand, qty);
+        if (!qty.IsPositive) throw new DomainException(Messages.ReceiveQtyPositive);
+        if (!allowNegative && QtyOnHand < qty.Value)
+            throw new InsufficientStockException(ProductId, WarehouseId, QtyOnHand, qty.Value);
 
-        var remaining = QtyOnHand - qty;
+        var remaining = QtyOnHand - qty.Value;
         if (lineId > 0 && LastReceiptLineId == lineId && posted is { } change)
         {
             AvgCost = change.Before == 0m && remaining < 0m ? AvgCost : change.Before;
@@ -81,7 +87,7 @@ public sealed class StockBalance : AuditableEntity
         }
         else
         {
-            AvgCost = AverageAfterUnreceive(qty, unitCost, remaining);
+            AvgCost = AverageAfterUnreceive(qty.Value, unitCost.Value, remaining);
             LastReceiptLineId = null;
         }
         QtyOnHand = remaining;

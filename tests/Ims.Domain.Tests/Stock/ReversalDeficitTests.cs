@@ -13,7 +13,7 @@ public class ReversalDeficitTests
     public void ReversingAReceipt_ListsEveryProductThatWouldGoNegative_InProductOrder()
     {
         var doc = NewReceipt(1, (P(3), 5m, 1m), (P(1), 10m, 1m), (P(2), 4m, 1m)).Submitted();
-        doc.MarkPosted(Approver, Now);
+        doc.MarkPosted(Approver, Now, overrideUsed: false);
         // Stock after later issues: product 1 has 6 of the 10 left, product 2 has all 4, product 3 has 0 of the 5.
         var balances = Balances(NewBalance(1, 6m), NewBalance(2, 4m), NewBalance(3, 0m));
 
@@ -28,7 +28,7 @@ public class ReversalDeficitTests
     public void ReversingAReceipt_AddsUpLinesOfTheSameProduct()
     {
         var doc = NewReceipt(1, (P(1), 3m, 1m), (P(1), 4m, 1m)).Submitted();
-        doc.MarkPosted(Approver, Now);
+        doc.MarkPosted(Approver, Now, overrideUsed: false);
         var balances = Balances(NewBalance(1, 5m));
 
         var deficits = _engine.FindReversalDeficits(doc, balances, Settings());
@@ -40,7 +40,7 @@ public class ReversalDeficitTests
     public void ReversingAReceipt_IsNotBlockedWhenEveryProductHasEnough()
     {
         var doc = NewReceipt(1, (P(1), 3m, 1m)).Submitted();
-        doc.MarkPosted(Approver, Now);
+        doc.MarkPosted(Approver, Now, overrideUsed: false);
 
         Assert.Empty(_engine.FindReversalDeficits(doc, Balances(NewBalance(1, 3m)), Settings()));
     }
@@ -49,7 +49,7 @@ public class ReversalDeficitTests
     public void WhenNegativeStockIsAllowed_NothingIsBlocked()
     {
         var doc = NewReceipt(1, (P(1), 3m, 1m)).Submitted();
-        doc.MarkPosted(Approver, Now);
+        doc.MarkPosted(Approver, Now, overrideUsed: false);
 
         Assert.Empty(_engine.FindReversalDeficits(doc, Balances(NewBalance(1, 0m)), Settings(allowNegative: true)));
     }

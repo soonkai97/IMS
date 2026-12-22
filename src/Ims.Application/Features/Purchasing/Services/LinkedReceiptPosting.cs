@@ -4,7 +4,7 @@ using Ims.Domain;
 namespace Ims.Application.Features.Purchasing;
 
 public sealed class LinkedReceiptPosting(IReadRepository<PurchaseOrder> orders, IPurchaseOrderReceiving receiving, IModuleSwitches modules, ITransactionLocker locker, ICurrentUser current,
-    IClock clock, ICallerPermissions caller) : IDocumentLinkPosting, IAppService
+    ICallerPermissions caller) : IDocumentLinkPosting, IAppService
 {
     public DocumentLinkKind Kind => DocumentLinkKind.PurchaseOrder;
 
@@ -31,8 +31,8 @@ public sealed class LinkedReceiptPosting(IReadRepository<PurchaseOrder> orders, 
     public void CloseOrder(LinkedPostingState? state, StockDocument document, DateTime postedAt)
     {
         if (state is not LinkedPosting { Order: var order, Received: var received, ThisReceipt: var thisReceipt }) return;
-        // The order decides from what it was told under its lock whether this receipt brings in the last quantity, and raises the event its audit row comes from. As before, the close takes its own reading of the clock.
-        order.CloseIfFullyReceived(received, thisReceipt, current.UserId, document.No, clock.UtcNow);
+        // The order decides from what it was told under its lock whether this receipt brings in the last quantity, and raises the event its audit row comes from. It is closed at the moment of the posting, as the sales order is.
+        order.CloseIfFullyReceived(received, thisReceipt, current.UserId, document.No, postedAt);
     }
 
     private static OverReceiptException OverReceiptFor(PurchaseOrder order, IReadOnlyList<OverReceipt> over)

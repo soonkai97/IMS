@@ -160,7 +160,7 @@ public class IssuePostingStrategyTests
         var (doc, line) = IssueOf(4m);
         var balance = NewBalance(5, 10m, 6m);
         _strategy.Post(line, balance, NewContext(doc));   // issued at 6, 6 left @ 6
-        balance.Receive(6m, 12m);                          // avg is now 9
+        balance.Receive(Q(6m), C(12m));                          // avg is now 9
 
         _strategy.Reverse(line, balance, NewContext(doc));
 

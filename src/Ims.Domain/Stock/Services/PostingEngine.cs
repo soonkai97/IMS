@@ -23,7 +23,7 @@ public sealed class PostingEngine(IEnumerable<IPostingStrategy> strategies) : IP
         var strategy = StrategyFor(document.Type);
         foreach (var product in document.Lines.GroupBy(l => l.ProductId).OrderBy(g => g.Key))
         {
-            var change = product.Sum(strategy.StockChangeOnReverse);
+            var change = product.Sum(l => strategy.StockChangeOnReverse(l).Value);
             var after = balances[product.Key].QtyOnHand + change;
             if (change < 0 && after < 0) deficits[product.Key] = after;
         }

@@ -410,10 +410,10 @@ public class ReceiptReversalCostingTests
         // A huge stock at the largest cost, issued down to 0.0003 units, then a tiny receipt taken back: the value shared by the 0.0002 units that remain would be
         // far beyond decimal(22,10) (1.5e12 here), so the average is capped.
         var balance = NewBalance(5, 0.0003m, 1m);
-        balance.Receive(1_000_000_000m, Limits.MaxCostPerBaseUnit);
-        balance.Issue(1_000_000_000m, allowNegative: false);
+        balance.Receive(Q(1_000_000_000m), C(Limits.MaxCostPerBaseUnit));
+        balance.Issue(Q(1_000_000_000m), allowNegative: false);
 
-        balance.Unreceive(0.0001m, 1m, lineId: 99, posted: null, allowNegative: false);
+        balance.Unreceive(Q(0.0001m), C(1m), lineId: 99, posted: null, allowNegative: false);
 
         Assert.Equal(0.0002m, balance.QtyOnHand);
         Assert.Equal(Limits.MaxCostPerBaseUnit, balance.AvgCost);

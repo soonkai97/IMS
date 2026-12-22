@@ -84,7 +84,7 @@ public class SalesDeliveryTests(ApiFixture fixture) : IAsyncLifetime
         foreach (var response in new[] { forStaff, forAdmin })
         {
             response.ShouldBeOk();
-            Assert.DoesNotContain("2.5", response.Body);                 // the order's selling price
+            Assert.False(BodyFigures.Shows(response.Body, "2.5"));       // the order's selling price
             Assert.DoesNotContain("sellingPrice", response.Body, StringComparison.OrdinalIgnoreCase);
         }
         Assert.All(forAdmin.Data<DocumentDto>().Lines, l => Assert.Null(l.UnitCost));    // nobody typed a cost: the line is valued at the average when it posts
