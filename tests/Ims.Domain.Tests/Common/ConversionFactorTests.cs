@@ -124,7 +124,7 @@ public class ConversionFactorTests
 
         product.SetConversions([new ConversionDefinition(CartonId, PcsId, 12.0000004m)], inUse);
 
-        Assert.Equal(12m, product.Conversions.Single().Factor);
+        Assert.Equal(12m, product.Conversions.Single().Factor.Value);
         Assert.Throws<DomainException>(() => product.SetConversions([new ConversionDefinition(CartonId, PcsId, 12.0000005m)], inUse));
     }
 

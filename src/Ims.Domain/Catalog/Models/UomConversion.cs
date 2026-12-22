@@ -12,7 +12,8 @@ public sealed class UomConversion : Entity
     // Navigation properties used by read-side projections.
     public Uom FromUom { get; private set; } = null!;
     public Uom ToUom { get; private set; } = null!;
-    public decimal Factor { get; private set; }
+    /// <summary>How many base units one unit holds. A value object in memory, the same decimal in the column and in the audit row (the converter keeps its value and its scale).</summary>
+    public ConversionFactor Factor { get; private set; }
 
     public static UomConversion Create(int fromUomId, int toUomId, decimal factor)
     {
@@ -23,6 +24,6 @@ public sealed class UomConversion : Entity
 
     internal void ChangeFactor(decimal factor)
     {
-        Factor = ConversionFactor.Of(factor).Value; // above zero, else ConversionFactorInvalid; the column still holds a decimal
+        Factor = ConversionFactor.Of(factor); // above zero, else ConversionFactorInvalid
     }
 }

@@ -6,6 +6,7 @@ using Ims.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using DomainMoney = Ims.Domain.Money;
 
 namespace Ims.Api.Tests.Tests.Audit;
 
@@ -20,7 +21,7 @@ public class AuditProviderValueTests
     private sealed class Probe
     {
         public int Id { get; set; }
-        public Money? Amount { get; set; }
+        public DomainMoney? Amount { get; set; }
         public Quantity? Threshold { get; set; }
         public UnitCost Cost { get; set; }
         public ConversionFactor Factor { get; set; }
@@ -64,8 +65,8 @@ public class AuditProviderValueTests
     [Fact]
     public void A_money_prints_as_the_decimal_of_its_column_with_two_places()
     {
-        Assert.Equal("12.50", Printed(nameof(Probe.Amount), Money.Rounded(12.5m)));
-        Assert.Equal("12.00", Printed(nameof(Probe.Amount), Money.Rounded(12m)));
+        Assert.Equal("12.50", Printed(nameof(Probe.Amount), DomainMoney.Rounded(12.5m)));
+        Assert.Equal("12.00", Printed(nameof(Probe.Amount), DomainMoney.Rounded(12m)));
     }
 
     [Fact]

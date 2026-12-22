@@ -44,6 +44,7 @@ public class RowAuditDecimalPayloadTests(PublicIdDatabase fixture) : IClassFixtu
         { "12.5", "5.5", "12.5", "5.5" },
         { "12.50", "5.50", "12.50", "5.50" },
         { "1000", "0.0001", "1000", "0.0001" },
+        { "12", "1.23456", "12", "1.23456" },   // a fifth decimal is accepted and printed as entered (the column keeps 1.2346): why QtyThreshold is not a Quantity yet, ADR section 10
     };
 
     [Theory]

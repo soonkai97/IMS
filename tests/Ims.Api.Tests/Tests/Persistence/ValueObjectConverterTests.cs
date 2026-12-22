@@ -4,7 +4,7 @@ using Ims.Infrastructure.Persistence;
 namespace Ims.Api.Tests.Tests.Persistence;
 
 /// <summary>
-/// DDD-19: the converters of <c>ValueObjectConverters</c> (DDD-18's ADR, section 1). A converter moves the value object to and from the column's decimal and changes nothing else: not the value, not the scale
+/// DDD-19: the converters of the value objects that production columns store (DDD-18's ADR, section 1; <c>ConversionFactorConverter</c> so far). A converter moves the value object to and from the column's decimal and changes nothing else: not the value, not the scale
 /// (the row audit prints the scale), and it never refuses what the column holds (a read must not throw where the decimal loaded).
 /// </summary>
 public class ValueObjectConverterTests

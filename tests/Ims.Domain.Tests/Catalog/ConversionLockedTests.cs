@@ -19,7 +19,7 @@ public class ConversionLockedTests
         var ex = Assert.Throws<DomainException>(() => product.SetConversions([Carton((decimal)factor)], CartonInUse));
 
         Assert.Equal(Messages.ConversionLocked("CARTON"), ex.Message);
-        Assert.Equal(12m, product.Conversions.Single().Factor);
+        Assert.Equal(12m, product.Conversions.Single().Factor.Value);
     }
 
     [Fact]
@@ -29,7 +29,7 @@ public class ConversionLockedTests
 
         product.SetConversions([Carton(12.0000004m)], CartonInUse); // beyond the stored 6 decimals
 
-        Assert.Equal(12m, product.Conversions.Single().Factor);
+        Assert.Equal(12m, product.Conversions.Single().Factor.Value);
     }
 
     [Fact]
@@ -50,7 +50,7 @@ public class ConversionLockedTests
 
         product.SetConversions([Carton(12m)], CartonInUse);
 
-        Assert.Equal(12m, product.Conversions.Single().Factor);
+        Assert.Equal(12m, product.Conversions.Single().Factor.Value);
     }
 
     [Fact]

@@ -130,7 +130,7 @@ public class ProductTests
         var conversion = Assert.Single(product.Conversions);
         Assert.Equal(CartonId, conversion.FromUomId);
         Assert.Equal(PcsId, conversion.ToUomId);
-        Assert.Equal(12m, conversion.Factor);
+        Assert.Equal(12m, conversion.Factor.Value);
     }
 
     [Fact]
@@ -142,7 +142,7 @@ public class ProductTests
         product.SetConversions([new ConversionDefinition(CartonId, PcsId, 24m)]);
 
         Assert.Same(existing, Assert.Single(product.Conversions));
-        Assert.Equal(24m, existing.Factor);
+        Assert.Equal(24m, existing.Factor.Value);
     }
 
     [Fact]
@@ -197,7 +197,7 @@ public class ProductTests
         Assert.Throws<DomainException>(() => product.SetConversions(
             [new ConversionDefinition(CartonId, PcsId, 24m), new ConversionDefinition(3, PcsId, 0m)]));
 
-        Assert.Equal(12m, Assert.Single(product.Conversions).Factor);
+        Assert.Equal(12m, Assert.Single(product.Conversions).Factor.Value);
     }
 
     [Fact]

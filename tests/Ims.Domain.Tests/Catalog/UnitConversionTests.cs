@@ -78,7 +78,7 @@ public class UnitConversionTests
 
         Assert.Throws<DomainException>(() => conversion.ChangeFactor(-1m));
 
-        Assert.Equal(12m, conversion.Factor);
+        Assert.Equal(12m, conversion.Factor.Value);
     }
 
     // ---- Parity: the conversion is the Quantity rule (DDD-03). The reference below is the formula as it stood before ToBase delegated to Quantity. ----

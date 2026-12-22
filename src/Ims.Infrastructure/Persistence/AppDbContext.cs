@@ -87,7 +87,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IClock 
         b.Entity<UomConversion>(e =>
         {
             e.HasIndex(x => new { x.ProductId, x.FromUomId, x.ToUomId }).IsUnique();
-            e.Property(x => x.Factor).HasColumnType(SqlTypes.Factor);
+            e.Property(x => x.Factor).HasConversion<ConversionFactorConverter>().HasColumnType(SqlTypes.Factor);
             e.HasOne(x => x.FromUom).WithMany().HasForeignKey(x => x.FromUomId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.ToUom).WithMany().HasForeignKey(x => x.ToUomId).OnDelete(DeleteBehavior.Restrict);
         });
@@ -598,12 +598,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IClock 
                     list.Add(new Pending(e, state, null, props.Select(p => p.Metadata.Name).ToList()));
                     break;
                 case EntityState.Deleted:
-                    list.Add(new Pending(e, state, JsonSerializer.Serialize(props.ToDictionary(p => p.Metadata.Name, p => p.OriginalValue), Json), []));
+                    list.Add(new Pending(e, state, JsonSerializer.Serialize(props.ToDictionary(p => p.Metadata.Name, p => AuditProviderValue.Of(p.Metadata, p.OriginalValue)), Json), []));
                     break;
                 default:
                     var changed = props.Where(p => p.IsModified && !Equals(p.OriginalValue, p.CurrentValue)).ToList();
                     if (changed.Count == 0) continue;
-                    list.Add(new Pending(e, state, JsonSerializer.Serialize(changed.ToDictionary(p => p.Metadata.Name, p => p.OriginalValue), Json),
+                    list.Add(new Pending(e, state, JsonSerializer.Serialize(changed.ToDictionary(p => p.Metadata.Name, p => AuditProviderValue.Of(p.Metadata, p.OriginalValue)), Json),
                         changed.Select(p => p.Metadata.Name).ToList()));
                     break;
             }
@@ -614,7 +614,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IClock 
     private static string? After(Pending p) =>
         p.State == EntityState.Deleted
             ? null
-            : JsonSerializer.Serialize(p.Changed.ToDictionary(name => name, name => p.Entry.Property(name).CurrentValue), Json);
+            : JsonSerializer.Serialize(p.Changed.ToDictionary(name => name, name => AuditProviderValue.Of(p.Entry.Property(name).Metadata, p.Entry.Property(name).CurrentValue)), Json);
 
     /// <summary>
     /// The row-audited entities that have a public id (every entry of <see cref="Audited"/> that derives from <see cref="PublicEntity"/>): their audit rows name them by
