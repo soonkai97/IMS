@@ -62,9 +62,9 @@ public class SalesOrderVisibilityTests(ApiFixture fixture) : IAsyncLifetime
 
             Assert.Contains(action, blind);                               // the event is there
             Assert.DoesNotContain("SellingAmount", blind);                // cost.view does not unlock a selling price
-            Assert.DoesNotContain("6000", blind);
+            Assert.False(BodyFigures.Shows(blind, "6000"));
             Assert.Contains("SellingAmount", sighted);
-            Assert.Contains("6000", sighted);
+            Assert.True(BodyFigures.Shows(sighted, "6000"));
         }
     }
 
@@ -77,6 +77,6 @@ public class SalesOrderVisibilityTests(ApiFixture fixture) : IAsyncLifetime
 
         Assert.Contains(AuditActions.SalesOrderCreated, body);
         Assert.DoesNotContain("Amount", body);
-        Assert.DoesNotContain("1234", body);
+        Assert.False(BodyFigures.Shows(body, "1234"));
     }
 }

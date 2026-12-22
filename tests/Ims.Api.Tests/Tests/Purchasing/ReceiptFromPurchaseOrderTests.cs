@@ -74,7 +74,7 @@ public class ReceiptFromPurchaseOrderTests(ApiFixture fixture) : IAsyncLifetime
         var line = Assert.Single(receipt.Lines);
         Assert.Equal((10m, null, null, null), (line.Qty, line.UnitCost, line.BaseUnitCost, line.Amount)); // quantities yes, money no
         Assert.Null(receipt.TotalAmount);
-        Assert.DoesNotContain("3.25", response.Body);
+        Assert.False(BodyFigures.Shows(response.Body, "3.25"));
 
         var posted = await _p.PostAsync(receipt, _p.Staff);
 
