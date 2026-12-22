@@ -21,7 +21,7 @@ public class StockBalanceTests
     {
         var balance = StockBalance.OpenFor(1, 1);
 
-        balance.Receive(10m, 5m);
+        balance.Receive(Q(10m), C(5m));
 
         Assert.Equal(10m, balance.QtyOnHand);
         Assert.Equal(5m, balance.AvgCost);
@@ -32,9 +32,9 @@ public class StockBalanceTests
     {
         var balance = StockBalance.OpenFor(1, 1);
 
-        balance.Receive(10m, 5m);  // 10 @ 5            -> avg 5
-        balance.Receive(10m, 7m);  // 20 @ (50+70)/20    -> avg 6
-        balance.Receive(5m, 9m);   // 25 @ (120+45)/25   -> avg 6.6
+        balance.Receive(Q(10m), C(5m));  // 10 @ 5            -> avg 5
+        balance.Receive(Q(10m), C(7m));  // 20 @ (50+70)/20    -> avg 6
+        balance.Receive(Q(5m), C(9m));   // 25 @ (120+45)/25   -> avg 6.6
 
         Assert.Equal(25m, balance.QtyOnHand);
         Assert.Equal(6.6m, balance.AvgCost);
@@ -45,7 +45,7 @@ public class StockBalanceTests
     {
         var balance = NewBalance(1, 10m, 4m);
 
-        balance.Receive(6m, 4m);
+        balance.Receive(Q(6m), C(4m));
 
         Assert.Equal(4m, balance.AvgCost);
     }
@@ -55,7 +55,7 @@ public class StockBalanceTests
     {
         var balance = NewBalance(1, 3m, 10m);
 
-        balance.Receive(4m, 11m); // (30 + 44) / 7 = 10.571428571...
+        balance.Receive(Q(4m), C(11m)); // (30 + 44) / 7 = 10.571428571...
 
         Assert.Equal(Math.Round(74m / 7m, Limits.CostDecimals), balance.AvgCost);
         Assert.Equal(10.5714285714m, balance.AvgCost);
@@ -65,9 +65,9 @@ public class StockBalanceTests
     public void Receive_AfterStockHitsZero_ResetsAverageToNewCost()
     {
         var balance = NewBalance(1, 10m, 4m);
-        balance.Issue(10m, allowNegative: false);
+        balance.Issue(Q(10m), allowNegative: false);
 
-        balance.Receive(5m, 9m);
+        balance.Receive(Q(5m), C(9m));
 
         Assert.Equal(5m, balance.QtyOnHand);
         Assert.Equal(9m, balance.AvgCost);
@@ -77,9 +77,9 @@ public class StockBalanceTests
     public void Receive_WhileStockIsNegative_TakesNewCostEvenIfStillNegativeAfterwards()
     {
         var balance = NewBalance(1, 10m, 4m);
-        balance.Issue(15m, allowNegative: true); // -5
+        balance.Issue(Q(15m), allowNegative: true); // -5
 
-        balance.Receive(3m, 6m);                 // -2, still negative
+        balance.Receive(Q(3m), C(6m));                 // -2, still negative
 
         Assert.Equal(-2m, balance.QtyOnHand);
         Assert.Equal(6m, balance.AvgCost);
@@ -89,9 +89,9 @@ public class StockBalanceTests
     public void Receive_FromNegativeToPositive_UsesNewCostNotABlend()
     {
         var balance = NewBalance(1, 10m, 4m);
-        balance.Issue(15m, allowNegative: true); // -5 @ 4
+        balance.Issue(Q(15m), allowNegative: true); // -5 @ 4
 
-        balance.Receive(8m, 10m);                // +3
+        balance.Receive(Q(8m), C(10m));                // +3
 
         Assert.Equal(3m, balance.QtyOnHand);
         Assert.Equal(10m, balance.AvgCost);
@@ -104,7 +104,7 @@ public class StockBalanceTests
     {
         var balance = NewBalance(1, 5m, 2m);
 
-        var ex = Assert.Throws<DomainException>(() => balance.Receive(qty, 2m));
+        var ex = Assert.Throws<DomainException>(() => balance.Receive(Q(qty), C(2m)));
 
         Assert.Equal(Messages.ReceiveQtyPositive, ex.Message);
         Assert.Equal(5m, balance.QtyOnHand);
@@ -116,9 +116,9 @@ public class StockBalanceTests
     public void Receive_OntoABalanceAboveTheLineLimit_Succeeds()
     {
         var balance = NewBalance(1, Limits.MaxBaseQuantity, 2m);
-        balance.Receive(0.5m, 2m);                       // 99,999,999,999,999.5: both receipts are accepted
+        balance.Receive(Q(0.5m), C(2m));                       // 99,999,999,999,999.5: both receipts are accepted
 
-        balance.Receive(0.4m, 3m);
+        balance.Receive(Q(0.4m), C(3m));
 
         Assert.Equal(99_999_999_999_999.9m, balance.QtyOnHand);
         Assert.Equal(2m, balance.AvgCost);               // 0.4 units at 3 move the average by far less than the tenth decimal
@@ -128,10 +128,10 @@ public class StockBalanceTests
     public void Receive_OntoANegativeBalanceBeyondTheLineLimit_Succeeds()
     {
         var balance = StockBalance.OpenFor(1, 1);
-        balance.Issue(Limits.MaxBaseQuantity, allowNegative: true);
-        balance.Issue(0.5m, allowNegative: true);        // -99,999,999,999,999.5
+        balance.Issue(Q(Limits.MaxBaseQuantity), allowNegative: true);
+        balance.Issue(Q(0.5m), allowNegative: true);        // -99,999,999,999,999.5
 
-        balance.Receive(0.4m, 3m);
+        balance.Receive(Q(0.4m), C(3m));
 
         Assert.Equal(-99_999_999_999_999.1m, balance.QtyOnHand);
         Assert.Equal(3m, balance.AvgCost);               // an empty or negative stock takes the new cost (BR-05)
@@ -143,9 +143,9 @@ public class StockBalanceTests
     {
         var balance = NewBalance(1, 10m, 4.5m);
 
-        var cost = balance.Issue(4m, allowNegative: false);
+        var cost = balance.Issue(Q(4m), allowNegative: false);
 
-        Assert.Equal(4.5m, cost);
+        Assert.Equal(4.5m, cost.Value);
         Assert.Equal(6m, balance.QtyOnHand);
     }
 
@@ -154,7 +154,7 @@ public class StockBalanceTests
     {
         var balance = NewBalance(1, 10m, 4.5m);
 
-        balance.Issue(9m, allowNegative: false);
+        balance.Issue(Q(9m), allowNegative: false);
 
         Assert.Equal(4.5m, balance.AvgCost);
     }
@@ -164,7 +164,7 @@ public class StockBalanceTests
     {
         var balance = NewBalance(1, 10m, 4m);
 
-        balance.Issue(10m, allowNegative: false);
+        balance.Issue(Q(10m), allowNegative: false);
 
         Assert.Equal(0m, balance.QtyOnHand);
     }
@@ -174,7 +174,7 @@ public class StockBalanceTests
     {
         var balance = NewBalance(productId: 7, qty: 3m, avgCost: 2m, warehouseId: 9);
 
-        var ex = Assert.Throws<InsufficientStockException>(() => balance.Issue(3.5m, allowNegative: false));
+        var ex = Assert.Throws<InsufficientStockException>(() => balance.Issue(Q(3.5m), allowNegative: false));
 
         Assert.Equal(7, ex.ProductId);
         Assert.Equal(9, ex.WarehouseId);
@@ -189,7 +189,7 @@ public class StockBalanceTests
     {
         var balance = StockBalance.OpenFor(1, 1);
 
-        Assert.Throws<InsufficientStockException>(() => balance.Issue(1m, allowNegative: false));
+        Assert.Throws<InsufficientStockException>(() => balance.Issue(Q(1m), allowNegative: false));
     }
 
     [Fact]
@@ -197,7 +197,7 @@ public class StockBalanceTests
     {
         var balance = NewBalance(1, 3m, 2m);
 
-        var cost = balance.Issue(5m, allowNegative: true);
+        var cost = balance.Issue(Q(5m), allowNegative: true);
 
         Assert.Equal(-2m, balance.QtyOnHand);
         Assert.Equal(2m, cost);
@@ -210,7 +210,7 @@ public class StockBalanceTests
     {
         var balance = NewBalance(1, 5m, 2m);
 
-        var ex = Assert.Throws<DomainException>(() => balance.Issue(qty, allowNegative: true));
+        var ex = Assert.Throws<DomainException>(() => balance.Issue(Q(qty), allowNegative: true));
 
         Assert.Equal(Messages.IssueQtyPositive, ex.Message);
     }

@@ -107,11 +107,17 @@ public static class TestData
         return doc;
     }
 
+    /// <summary>A quantity of stock for a posting call: any sign and zero, as a movement may be (the balance and the ledger refuse what they must).</summary>
+    public static Quantity Q(decimal value) => Quantity.Signed(value);
+
+    /// <summary>A cost per base unit for a posting call.</summary>
+    public static UnitCost C(decimal value) => UnitCost.Of(value);
+
     /// <summary>A balance holding <paramref name="qty"/> at <paramref name="avgCost"/> (built by receiving).</summary>
     public static StockBalance NewBalance(int productId, decimal qty = 0m, decimal avgCost = 0m, int warehouseId = 1)
     {
         var balance = StockBalance.OpenFor(productId, warehouseId);
-        if (qty > 0) balance.Receive(qty, avgCost);
+        if (qty > 0) balance.Receive(Q(qty), C(avgCost));
         return balance;
     }
 

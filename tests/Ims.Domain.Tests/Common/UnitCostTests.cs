@@ -149,12 +149,12 @@ public class UnitCostTests
     }
 
     [Fact]
-    public void CostingPolicy_BaseUnitCost_ReturnsThePerBaseUnitValueAsADecimal()
+    public void CostingPolicy_BaseUnitCost_ReturnsThePerBaseUnitCostAsAUnitCost()
     {
-        Assert.Equal(UnitCost.PerBaseUnit(120m, 3m, 36m).Value, CostingPolicy.BaseUnitCost(DocumentType.Receipt, 120m, 3m, 36m));
-        Assert.Equal(0m, CostingPolicy.BaseUnitCost(DocumentType.Issue, 120m, 3m, 36m));
-        Assert.Equal(0m, CostingPolicy.BaseUnitCost(DocumentType.Receipt, null, 3m, 36m));
-        Assert.Equal(0m, CostingPolicy.BaseUnitCost(DocumentType.Receipt, 120m, 3m, 0m));
+        Assert.Equal(UnitCost.PerBaseUnit(120m, 3m, 36m), CostingPolicy.BaseUnitCost(DocumentType.Receipt, 120m, 3m, 36m));
+        Assert.Equal(UnitCost.Zero, CostingPolicy.BaseUnitCost(DocumentType.Issue, 120m, 3m, 36m));
+        Assert.Equal(UnitCost.Zero, CostingPolicy.BaseUnitCost(DocumentType.Receipt, null, 3m, 36m));
+        Assert.Equal(UnitCost.Zero, CostingPolicy.BaseUnitCost(DocumentType.Receipt, 120m, 3m, 0m));
         Assert.Throws<DomainException>(() => CostingPolicy.BaseUnitCost(DocumentType.Receipt, 1_000_000_000m, 1m, 0.0001m));
     }
 

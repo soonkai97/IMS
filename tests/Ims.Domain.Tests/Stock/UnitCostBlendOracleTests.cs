@@ -60,9 +60,9 @@ public class UnitCostBlendOracleTests
     private static StockBalance BalanceAt(decimal onHand, decimal average)
     {
         var balance = StockBalance.OpenFor(1, 1);
-        balance.Receive(1m, average);                                           // zero stock: the cost wins
-        if (onHand > 1m) balance.Receive(onHand - 1m, average);                 // at the average: it stays
-        else if (onHand < 1m) balance.Issue(1m - onHand, allowNegative: true);  // issues never change the average
+        balance.Receive(Q(1m), C(average));                                           // zero stock: the cost wins
+        if (onHand > 1m) balance.Receive(Q(onHand - 1m), C(average));                 // at the average: it stays
+        else if (onHand < 1m) balance.Issue(Q(1m - onHand), allowNegative: true);  // issues never change the average
         return balance;
     }
 
@@ -108,7 +108,7 @@ public class UnitCostBlendOracleTests
         {
             var balance = BalanceAt(c.OnHand, c.Average);
             var before = Before(balance.QtyOnHand, balance.AvgCost, c.Qty, c.Cost);
-            balance.Receive(c.Qty, c.Cost);
+            balance.Receive(Q(c.Qty), C(c.Cost));
             var blended = UnitCost.Blend(Quantity.Signed(c.OnHand), UnitCost.Of(c.Average), Quantity.Positive(c.Qty), UnitCost.Of(c.Cost));
 
             if (!SameBits(balance.AvgCost, blended.Value) || !SameBits(before, blended.Value)) wrong.Add($"{c}: Receive {balance.AvgCost}, old expression {before}, Blend {blended.Value}");
@@ -143,8 +143,8 @@ public class UnitCostBlendOracleTests
     {
         var balance = StockBalance.OpenFor(1, 1);
 
-        balance.Receive(10m, 2m);
-        balance.Receive(10m, 4m);
+        balance.Receive(Q(10m), C(2m));
+        balance.Receive(Q(10m), C(4m));
 
         Assert.Equal(3m, balance.AvgCost);
         Assert.IsType<decimal>(balance.AvgCost);

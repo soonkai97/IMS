@@ -12,7 +12,7 @@ public class LowStockRuleTests
     {
         var product = Product.Create("SKU-1", "Product", null, NewUom(), safety, active).WithId(1);
         var balance = NewBalance(1, Math.Max(qty, 0m), 2m);
-        if (qty < 0) balance.Issue(-qty, allowNegative: true);
+        if (qty < 0) balance.Issue(Q(-qty), allowNegative: true);
         return balance.WithPrivate(nameof(StockBalance.Product), product).WithPrivate(nameof(StockBalance.Warehouse), NewWarehouse(active: warehouseActive));
     }
 

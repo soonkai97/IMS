@@ -40,9 +40,9 @@ public class KnownReceiptCostTests
     public void ReceivingAtTheAverageCost_LeavesTheAverageUnchanged()
     {
         var balance = StockBalance.OpenFor(1, 1);
-        balance.Receive(10m, 4m);
+        balance.Receive(Q(10m), C(4m));
 
-        balance.Receive(5m, balance.AvgCost);
+        balance.Receive(Q(5m), C(balance.AvgCost));
 
         Assert.Equal((4m, 15m), (balance.AvgCost, balance.QtyOnHand));
     }
