@@ -30,12 +30,14 @@ public class ValueObjectConverterTests
     }
 
     [Fact]
-    public void A_factor_the_column_holds_as_zero_loads_as_the_default_factor_instead_of_throwing()
+    public void A_factor_the_column_holds_as_zero_loads_with_its_scale_instead_of_throwing()
     {
-        // 0.0000004 is above zero when it is entered and 0.000000 in decimal(18,6): today the product loads with a zero factor and refuses to CONVERT with it (ConversionFactorInvalid), and so it does now.
+        // 0.0000004 is above zero when it is entered and 0.000000 in decimal(18,6): today the product loads with that decimal (its text is 0.000000, which the audit and the JSON print) and refuses to CONVERT
+        // with it (ConversionFactorInvalid), and so it does now. Equality ignores the scale of a decimal, so the text is what is compared.
         var back = (ConversionFactor)_factor.ConvertFromProvider(0.000000m)!;
 
         Assert.Equal(default, back);
+        Assert.Equal("0.000000", back.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
         Assert.Equal(Messages.ConversionFactorInvalid, Assert.Throws<DomainException>(() => Quantity.Converted(1m, back.Value)).Message);
     }
 }

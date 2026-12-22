@@ -1,7 +1,10 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Text.RegularExpressions;
+using Ardalis.Specification.EntityFrameworkCore;
 using Ims.Api.Tests.Support;
 using Ims.Api.Tests.Tests.PublicIds;
+using Ims.Application.Features.Catalog;
 using Ims.Domain;
 using Ims.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -252,6 +255,52 @@ public class RowAuditDecimalPayloadTests(PublicIdDatabase fixture) : IClassFixtu
         }
 
         Assert.Equal([AuditActions.RowCreated], (await RowsAsync(nameof(UomConversion), conversion.ToString())).Select(r => r.Action));
+    }
+
+    [Fact]
+    public async Task A_conversion_whose_factor_the_column_holds_as_zero_prints_it_as_0_000000_before_and_loads_and_refuses_to_convert()
+    {
+        // 0.0000004 is above zero for the domain and the validator and is 0.000000 in decimal(18,6). Today the row loads with that decimal, its before-image says 0.000000 and the product JSON says 0.000000.
+        var (product, unit, box) = await ProductWithConversionAsync(0.0000004m);
+        var conversion = await ConversionIdAsync(product.Id);
+
+        await using (var read = fixture.NewContext())
+        {
+            var loaded = await read.Set<Product>().Include(p => p.Conversions).SingleAsync(p => p.Id == product.Id);
+            Assert.Equal(Messages.ConversionFactorInvalid, Assert.Throws<DomainException>(() => loaded.ToBaseQuantity(1m, box.Id)).Message);
+
+            var dto = await SpecificationEvaluator.Default.GetQuery(read.Set<Product>(), new ProductDtoSpec(product.PublicId)).SingleAsync();
+            Assert.Contains("\"Factor\":0.000000", JsonSerializer.Serialize(dto.Conversions));
+        }
+
+        await using (var edit = Db())
+        {
+            var loaded = await edit.Set<Product>().Include(p => p.Conversions).SingleAsync(p => p.Id == product.Id);
+            loaded.SetConversions([new ConversionDefinition(box.Id, unit.Id, 12m)]);
+            await edit.SaveChangesAsync();
+        }
+
+        var update = Assert.Single(await RowsAsync(nameof(UomConversion), conversion.ToString()), r => r.Action == AuditActions.RowUpdated);
+        Assert.Equal("0.000000", Raw(update.Before, "Factor"));
+        Assert.Equal("12", Raw(update.After, "Factor"));
+    }
+
+    [Fact]
+    public async Task A_conversion_taken_off_a_product_prints_its_factor_as_the_column_holds_it_in_the_deleted_row()
+    {
+        var (product, _, _) = await ProductWithConversionAsync(12m);
+        var conversion = await ConversionIdAsync(product.Id);
+
+        await using (var edit = Db())
+        {
+            var loaded = await edit.Set<Product>().Include(p => p.Conversions).SingleAsync(p => p.Id == product.Id);
+            loaded.SetConversions([]);
+            await edit.SaveChangesAsync();
+        }
+
+        var deleted = Assert.Single(await RowsAsync(nameof(UomConversion), conversion.ToString()), r => r.Action == AuditActions.RowDeleted);
+        Assert.Equal("12.000000", Raw(deleted.Before, "Factor"));
+        Assert.Null(deleted.After);
     }
 
     private async Task<(Product Product, Uom Base, Uom Box)> ProductWithConversionAsync(decimal factor)
