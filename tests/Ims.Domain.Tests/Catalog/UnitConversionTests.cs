@@ -63,13 +63,22 @@ public class UnitConversionTests
     }
 
     [Fact]
+    public void UomConversion_HoldsItsFactorAsAConversionFactorThatKeepsTheScaleItWasGiven()
+    {
+        var conversion = UomConversion.Create(Carton, Piece, 12.50m);
+
+        Assert.Equal(ConversionFactor.Of(12.5m), conversion.Factor);
+        Assert.Equal("12.50", conversion.Factor.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)); // the row audit prints this decimal: 12, 12.5 and 12.50 stay three texts
+    }
+
+    [Fact]
     public void UomConversion_ChangeFactor_RejectsNegativeAndKeepsOldValue()
     {
         var conversion = UomConversion.Create(Carton, Piece, 12m);
 
         Assert.Throws<DomainException>(() => conversion.ChangeFactor(-1m));
 
-        Assert.Equal(12m, conversion.Factor);
+        Assert.Equal(12m, conversion.Factor.Value);
     }
 
     // ---- Parity: the conversion is the Quantity rule (DDD-03). The reference below is the formula as it stood before ToBase delegated to Quantity. ----

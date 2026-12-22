@@ -19,6 +19,30 @@ public class ConversionFactorTests
     private static IEnumerable<decimal> Factors() =>
         [-12m, -0.0000005m, 0m, 0.0000004m, 0.0000005m, 0.0000015m, 0.000001m, 0.5m, 0.666667m, 0.6666666666m, 0.6666665m, 1m, 12m, 12.0000004m, 12.0000005m, 12.0000006m, 11.9999995m, 24.1234565m, 480m, 1_000_000m, 99_999_999_999.9999995m];
 
+    // ---- FromStored ----
+
+    [Theory]
+    [InlineData("12", "12")]
+    [InlineData("12.50", "12.50")]
+    [InlineData("0.000001", "0.000001")]
+    [InlineData("0.000000", "0.000000")]           // what the column holds for 0.0000004: not a factor to convert with, but a value that must load and print as it is
+    public void FromStored_KeepsTheValueAndTheScaleWithoutValidating(string stored, string text)
+    {
+        var factor = ConversionFactor.FromStored(Dec(stored));
+
+        Assert.Equal(text, factor.Value.ToString(CultureInfo.InvariantCulture));
+        Assert.Equal(Dec(stored), factor.Value);
+    }
+
+    [Fact]
+    public void FromStored_OfZero_IsTheDefaultFactorAndConvertingWithItIsRefused()
+    {
+        var factor = ConversionFactor.FromStored(0.000000m);
+
+        Assert.Equal(default, factor);
+        Assert.Equal(Messages.ConversionFactorInvalid, Assert.Throws<DomainException>(() => Quantity.Converted(1m, factor.Value)).Message);
+    }
+
     // ---- Of ----
 
     [Theory]
@@ -124,7 +148,7 @@ public class ConversionFactorTests
 
         product.SetConversions([new ConversionDefinition(CartonId, PcsId, 12.0000004m)], inUse);
 
-        Assert.Equal(12m, product.Conversions.Single().Factor);
+        Assert.Equal(12m, product.Conversions.Single().Factor.Value);
         Assert.Throws<DomainException>(() => product.SetConversions([new ConversionDefinition(CartonId, PcsId, 12.0000005m)], inUse));
     }
 
