@@ -3,9 +3,11 @@ namespace Ims.Application.Features.Documents;
 
 public sealed class DocumentNumbering(IRepository<DocumentSequence> sequences, ITransactionLocker locker, IClock clock) : IDocumentNumbering, IAppService
 {
-    public Task<string> NextAsync(DocumentType type, Warehouse warehouse, CancellationToken ct) => NextAsync(DocumentNumber.PrefixFor(type), warehouse, ct);
+    public Task<DocumentNumber> NextAsync(DocumentType type, Warehouse warehouse, CancellationToken ct) => AllocateAsync(DocumentNumber.PrefixFor(type), warehouse, ct);
 
-    public async Task<string> NextAsync(string prefix, Warehouse warehouse, CancellationToken ct)
+    public async Task<string> NextAsync(string prefix, Warehouse warehouse, CancellationToken ct) => (await AllocateAsync(prefix, warehouse, ct)).Value;
+
+    private async Task<DocumentNumber> AllocateAsync(string prefix, Warehouse warehouse, CancellationToken ct)
     {
         var yearMonth = DocumentNumber.YearMonthOf(clock.UtcNow);
         // One allocation at a time per sequence: concurrent creates queue here instead of colliding and retrying.
@@ -16,6 +18,6 @@ public sealed class DocumentNumbering(IRepository<DocumentSequence> sequences, I
             sequence = DocumentSequence.Start(prefix, yearMonth, warehouse.Id);
             sequences.Add(sequence);
         }
-        return DocumentNumber.Format(prefix, warehouse.Code, yearMonth, sequence.Next());
+        return DocumentNumber.Create(prefix, warehouse.Code, yearMonth, sequence.Next());
     }
 }

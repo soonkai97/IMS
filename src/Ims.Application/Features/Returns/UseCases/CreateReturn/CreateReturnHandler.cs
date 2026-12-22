@@ -40,8 +40,8 @@ public sealed class CreateReturnHandler(IReadRepository<StockDocument> documents
             if (open.Count == 0) throw new ConflictException(Messages.ReturnNothingToReturn(original.No));
 
             draft.AssignNumber(await numbering.NextAsync(draft.Type, original.Warehouse, ct));
-            draft.AddLines(open.Select(p => StockDocumentLine.CreateReturn(p.Line.Product, draft.Type, ReturnQuantities.Remaining(p.Line.Qty, done.GetValueOrDefault(p.LineNo).Qty), p.Line.UomId,
-                remark: null, p.LineNo, p.Line.UnitCost)));
+            draft.AddLines(open.Select(p => StockDocumentLine.CreateReturn(p.Line.Product, draft.Type, Quantity.Positive(ReturnQuantities.Remaining(p.Line.Qty, done.GetValueOrDefault(p.LineNo).Qty)), p.Line.UomId,
+                remark: null, p.LineNo, UnitCost.Of(p.Line.UnitCost))));
 
             writes.Add(draft);
             await uow.SaveChangesAsync(ct);

@@ -30,7 +30,7 @@ public sealed class CreateDeliveryFromSalesOrderHandler(IReadRepository<SalesOrd
             // The delivery carries no price: it is valued at the average cost when it posts, like every issue.
             var delivery = StockDocument.CreateFromSalesOrder(order, current.UserId, clock.UtcNow);
             delivery.AssignNumber(await numbering.NextAsync(DocumentType.Issue, order.Warehouse, ct));
-            delivery.AddLines(open.Select(l => StockDocumentLine.Create(l.Product, DocumentType.Issue, SalesOrderQuantities.RemainingQty(l, done.GetValueOrDefault(l.LineNo)), l.UomId,
+            delivery.AddLines(open.Select(l => StockDocumentLine.Create(l.Product, DocumentType.Issue, Quantity.Positive(SalesOrderQuantities.RemainingQty(l, done.GetValueOrDefault(l.LineNo))), l.UomId,
                 null, null, costFromAverage: true, salesOrderLineNo: l.LineNo))); // the order line's remark is the seller's note, not the warehouse's: it is not copied
 
             documents.Add(delivery);

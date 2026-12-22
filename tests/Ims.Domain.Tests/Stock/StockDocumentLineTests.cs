@@ -9,7 +9,7 @@ public class StockDocumentLineTests
     {
         var product = NewProduct();
 
-        var line = StockDocumentLine.Create(product, DocumentType.Receipt, 5m, null, 2.5m, "note");
+        var line = CreateLine(product, DocumentType.Receipt, 5m, null, 2.5m, "note");
 
         Assert.Equal(product.Id, line.ProductId);
         Assert.Equal(5m, line.Qty);
@@ -22,7 +22,7 @@ public class StockDocumentLineTests
     [Fact]
     public void Create_ExplicitBaseUom_BehavesLikeNoUom()
     {
-        var line = StockDocumentLine.Create(NewProduct(), DocumentType.Receipt, 5m, PcsId, 1m, null);
+        var line = CreateLine(NewProduct(), DocumentType.Receipt, 5m, PcsId, 1m, null);
 
         Assert.Equal(PcsId, line.UomId);
         Assert.Equal(5m, line.BaseQty);
@@ -33,7 +33,7 @@ public class StockDocumentLineTests
     {
         var product = NewProduct(cartonFactor: 12m);
 
-        var line = StockDocumentLine.Create(product, DocumentType.Receipt, 3m, CartonId, 120m, null);
+        var line = CreateLine(product, DocumentType.Receipt, 3m, CartonId, 120m, null);
 
         Assert.Equal(3m, line.Qty);
         Assert.Equal(CartonId, line.UomId);
@@ -45,7 +45,7 @@ public class StockDocumentLineTests
     {
         var product = NewProduct(cartonFactor: 12m);
 
-        var line = StockDocumentLine.Create(product, DocumentType.Receipt, 3m, CartonId, 120m, null); // 120 per carton
+        var line = CreateLine(product, DocumentType.Receipt, 3m, CartonId, 120m, null); // 120 per carton
 
         Assert.Equal(10m, line.UnitCost); // 10 per piece
         Assert.Equal(360m, line.BaseQty * line.UnitCost); // value is unchanged by the conversion: 3 cartons x 120
@@ -56,7 +56,7 @@ public class StockDocumentLineTests
     {
         var product = NewProduct(cartonFactor: 3m);
 
-        var line = StockDocumentLine.Create(product, DocumentType.Receipt, 1m, CartonId, 10m, null); // 10 / 3
+        var line = CreateLine(product, DocumentType.Receipt, 1m, CartonId, 10m, null); // 10 / 3
 
         Assert.Equal(3.3333333333m, line.UnitCost);
     }
@@ -66,7 +66,7 @@ public class StockDocumentLineTests
     {
         var product = NewProduct(cartonFactor: 0.5m);
 
-        var line = StockDocumentLine.Create(product, DocumentType.Receipt, 4m, CartonId, null, null);
+        var line = CreateLine(product, DocumentType.Receipt, 4m, CartonId, null, null);
 
         Assert.Equal(2m, line.BaseQty);
     }
@@ -76,7 +76,7 @@ public class StockDocumentLineTests
     {
         var product = NewProduct(); // no carton conversion
 
-        var ex = Assert.Throws<DomainException>(() => StockDocumentLine.Create(product, DocumentType.Receipt, 1m, CartonId, 1m, null));
+        var ex = Assert.Throws<DomainException>(() => CreateLine(product, DocumentType.Receipt, 1m, CartonId, 1m, null));
 
         Assert.Equal(Messages.ConversionMissing, ex.Message);
     }
@@ -86,7 +86,7 @@ public class StockDocumentLineTests
     {
         var product = NewProduct(sku: "OLD-1", active: false);
 
-        var ex = Assert.Throws<DomainException>(() => StockDocumentLine.Create(product, DocumentType.Receipt, 1m, null, 1m, null));
+        var ex = Assert.Throws<DomainException>(() => CreateLine(product, DocumentType.Receipt, 1m, null, 1m, null));
 
         Assert.Equal(Messages.ProductInactive("OLD-1"), ex.Message);
     }
@@ -97,7 +97,7 @@ public class StockDocumentLineTests
     [InlineData(-0.001)]
     public void Create_NonPositiveQuantity_Throws(double qty)
     {
-        var ex = Assert.Throws<DomainException>(() => StockDocumentLine.Create(NewProduct(), DocumentType.Receipt, (decimal)qty, null, 1m, null));
+        var ex = Assert.Throws<DomainException>(() => CreateLine(NewProduct(), DocumentType.Receipt, (decimal)qty, null, 1m, null));
 
         Assert.Equal(Messages.QtyPositive, ex.Message);
     }
@@ -105,7 +105,7 @@ public class StockDocumentLineTests
     [Fact]
     public void Create_NegativeCost_Throws()
     {
-        var ex = Assert.Throws<DomainException>(() => StockDocumentLine.Create(NewProduct(), DocumentType.Receipt, 1m, null, -0.01m, null));
+        var ex = Assert.Throws<DomainException>(() => CreateLine(NewProduct(), DocumentType.Receipt, 1m, null, -0.01m, null));
 
         Assert.Equal(Messages.CostNegative, ex.Message);
     }
@@ -113,7 +113,7 @@ public class StockDocumentLineTests
     [Fact]
     public void Create_ZeroCost_IsAllowed()
     {
-        var line = StockDocumentLine.Create(NewProduct(), DocumentType.Receipt, 1m, null, 0m, null);
+        var line = CreateLine(NewProduct(), DocumentType.Receipt, 1m, null, 0m, null);
 
         Assert.Equal(0m, line.UnitCost);
     }
@@ -121,7 +121,7 @@ public class StockDocumentLineTests
     [Fact]
     public void Create_ReceiptWithoutCost_StartsAtZero()
     {
-        var line = StockDocumentLine.Create(NewProduct(), DocumentType.Receipt, 1m, null, null, null);
+        var line = CreateLine(NewProduct(), DocumentType.Receipt, 1m, null, null, null);
 
         Assert.Equal(0m, line.UnitCost);
     }
@@ -129,7 +129,7 @@ public class StockDocumentLineTests
     [Fact]
     public void Create_IssueLine_StartsAtCostZeroEvenWhenACostIsEntered()
     {
-        var line = StockDocumentLine.Create(NewProduct(), DocumentType.Issue, 2m, null, 99m, null);
+        var line = CreateLine(NewProduct(), DocumentType.Issue, 2m, null, 99m, null);
 
         Assert.Equal(0m, line.UnitCost);
     }
@@ -137,9 +137,9 @@ public class StockDocumentLineTests
     [Fact]
     public void BookIssueCost_SetsUnitCostToTheGivenAverage()
     {
-        var line = StockDocumentLine.Create(NewProduct(), DocumentType.Issue, 2m, null, null, null);
+        var line = CreateLine(NewProduct(), DocumentType.Issue, 2m, null, null, null);
 
-        line.BookIssueCost(4.25m);
+        line.BookIssueCost(C(4.25m));
 
         Assert.Equal(4.25m, line.UnitCost);
     }

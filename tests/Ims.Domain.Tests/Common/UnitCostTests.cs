@@ -151,11 +151,11 @@ public class UnitCostTests
     [Fact]
     public void CostingPolicy_BaseUnitCost_ReturnsThePerBaseUnitCostAsAUnitCost()
     {
-        Assert.Equal(UnitCost.PerBaseUnit(120m, 3m, 36m), CostingPolicy.BaseUnitCost(DocumentType.Receipt, 120m, 3m, 36m));
-        Assert.Equal(UnitCost.Zero, CostingPolicy.BaseUnitCost(DocumentType.Issue, 120m, 3m, 36m));
-        Assert.Equal(UnitCost.Zero, CostingPolicy.BaseUnitCost(DocumentType.Receipt, null, 3m, 36m));
-        Assert.Equal(UnitCost.Zero, CostingPolicy.BaseUnitCost(DocumentType.Receipt, 120m, 3m, 0m));
-        Assert.Throws<DomainException>(() => CostingPolicy.BaseUnitCost(DocumentType.Receipt, 1_000_000_000m, 1m, 0.0001m));
+        Assert.Equal(UnitCost.PerBaseUnit(120m, 3m, 36m), CostingPolicy.BaseUnitCost(DocumentType.Receipt, Money.Rounded(120m), Quantity.Positive(3m), Quantity.Positive(36m)));
+        Assert.Equal(UnitCost.Zero, CostingPolicy.BaseUnitCost(DocumentType.Issue, Money.Rounded(120m), Quantity.Positive(3m), Quantity.Positive(36m)));
+        Assert.Equal(UnitCost.Zero, CostingPolicy.BaseUnitCost(DocumentType.Receipt, null, Quantity.Positive(3m), Quantity.Positive(36m)));
+        Assert.Equal(UnitCost.Zero, CostingPolicy.BaseUnitCost(DocumentType.Receipt, Money.Rounded(120m), Quantity.Positive(3m), Quantity.Zero));
+        Assert.Throws<DomainException>(() => CostingPolicy.BaseUnitCost(DocumentType.Receipt, Money.Rounded(1_000_000_000m), Quantity.Positive(1m), Quantity.Positive(0.0001m)));
     }
 
     // ---- Blend: the moving weighted average of StockBalance.Receive (BR-05) ----

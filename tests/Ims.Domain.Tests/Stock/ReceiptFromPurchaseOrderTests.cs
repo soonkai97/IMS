@@ -48,7 +48,7 @@ public class ReceiptFromPurchaseOrderTests
     [Fact]
     public void A_line_for_an_order_line_keeps_its_number_and_is_priced_at_the_price_it_is_given_not_at_the_average()
     {
-        var line = StockDocumentLine.Create(NewProduct(), DocumentType.Receipt, 4m, null, 2.5m, null, costFromAverage: false, purchaseOrderLineNo: 3);
+        var line = CreateLine(NewProduct(), DocumentType.Receipt, 4m, null, 2.5m, null, costFromAverage: false, purchaseOrderLineNo: 3);
 
         Assert.Equal((3, false, 2.5m, 10m), (line.PurchaseOrderLineNo, line.CostFromAverage, line.UnitCost, line.Amount));
     }

@@ -84,7 +84,7 @@ internal sealed class EngineRunner
             ? StockDocument.Create(type, NewWarehouse(), NewSupplier(), null, null, Creator, Now)
             : StockDocument.Create(type, NewWarehouse(), NewCustomer(), IssuePurpose.Sale, null, Creator, Now);
         document.WithId(_nextDocumentId++);
-        document.AssignNumber(step.Doc);
+        document.AssignNumber(DocumentNumber.FromStored(step.Doc));
         foreach (var line in lines) line.WithId(_nextLineId++);
         document.AddLines(lines);
 

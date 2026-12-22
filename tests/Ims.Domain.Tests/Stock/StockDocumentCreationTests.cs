@@ -93,7 +93,7 @@ public class StockDocumentCreationTests
     {
         var doc = NewReceipt();
 
-        doc.AssignNumber("RCV-WH1-2601-0001");
+        doc.AssignNumber(DocumentNumber.FromStored("RCV-WH1-2601-0001"));
 
         Assert.Equal("RCV-WH1-2601-0001", doc.No);
     }

@@ -66,11 +66,11 @@ public class StockDocumentLinePinTests
         var trace = new List<string>();
 
         var issue = NewLine(twelve, DocumentType.Issue, 2m, null);
-        issue.BookIssueCost(4.25m);
+        issue.BookIssueCost(C(4.25m));
         trace.Add("book 4.25 on 2 pcs: " + Describe(issue));
 
         var cartons = NewLine(twelve, DocumentType.Issue, 3m, null, CartonId);
-        cartons.BookIssueCost(1.2345678901m);
+        cartons.BookIssueCost(C(1.2345678901m));
         trace.Add("book 1.2345678901 on 3 cartons: " + Describe(cartons));
 
         var estimated = NewLine(twelve, DocumentType.Issue, 1_000_000_000m, null);
@@ -108,19 +108,6 @@ public class StockDocumentLinePinTests
         };
 
         Assert.Equal(ExpectedRefusals.ReplaceLineEndings("\n"), string.Join("\n", trace));
-    }
-
-    [Fact]
-    public void AQuantityWithAFifthDecimalIsAcceptedByTheDomainToday()
-    {
-        // The request validators refuse it (PrecisionScale 4); the domain does not: a base-unit line keeps the quantity as entered, a converted one rounds the product to four places.
-        var twelve = NewProduct(cartonFactor: 12m);
-
-        var inBase = NewLine(twelve, DocumentType.Receipt, 1.23456m, 1m);
-        var inCartons = NewLine(twelve, DocumentType.Receipt, 1.00005m, 1m, CartonId);
-
-        Assert.Equal("1.23456 1.23456", $"{N(inBase.Qty)} {N(inBase.BaseQty)}");
-        Assert.Equal("1.00005 12.0006", $"{N(inCartons.Qty)} {N(inCartons.BaseQty)}");
     }
 
     private const string Expected = """

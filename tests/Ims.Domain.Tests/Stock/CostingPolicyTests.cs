@@ -10,7 +10,7 @@ public class CostingPolicyTests
     [InlineData(0.0, 4.0, 8.0, 0.0)]
     public void BaseUnitCost_Receipt_ConvertsEnteredCostToCostPerBaseUnit(double cost, double enteredQty, double baseQty, double expected)
     {
-        var result = CostingPolicy.BaseUnitCost(DocumentType.Receipt, (decimal)cost, (decimal)enteredQty, (decimal)baseQty);
+        var result = CostingPolicy.BaseUnitCost(DocumentType.Receipt, Money.Rounded((decimal)cost), Quantity.Positive((decimal)enteredQty), Quantity.Positive((decimal)baseQty));
 
         Assert.Equal((decimal)expected, result.Value);
     }
@@ -18,7 +18,7 @@ public class CostingPolicyTests
     [Fact]
     public void BaseUnitCost_Receipt_PreservesTotalValue()
     {
-        var perBase = CostingPolicy.BaseUnitCost(DocumentType.Receipt, 120m, 3m, 36m);
+        var perBase = CostingPolicy.BaseUnitCost(DocumentType.Receipt, Money.Rounded(120m), Quantity.Positive(3m), Quantity.Positive(36m));
 
         Assert.Equal(3m * 120m, 36m * perBase.Value);
     }
@@ -26,7 +26,7 @@ public class CostingPolicyTests
     [Fact]
     public void BaseUnitCost_ReceiptWithoutCost_IsZero()
     {
-        Assert.Equal(UnitCost.Zero, CostingPolicy.BaseUnitCost(DocumentType.Receipt, null, 3m, 36m));
+        Assert.Equal(UnitCost.Zero, CostingPolicy.BaseUnitCost(DocumentType.Receipt, null, Quantity.Positive(3m), Quantity.Positive(36m)));
     }
 
     [Theory]
@@ -35,7 +35,7 @@ public class CostingPolicyTests
     [InlineData(DocumentType.Adjust)]
     public void BaseUnitCost_NonReceipt_IsZeroEvenWithACost(DocumentType type)
     {
-        Assert.Equal(UnitCost.Zero, CostingPolicy.BaseUnitCost(type, 50m, 1m, 1m));
+        Assert.Equal(UnitCost.Zero, CostingPolicy.BaseUnitCost(type, Money.Rounded(50m), Quantity.Positive(1m), Quantity.Positive(1m)));
     }
 
     [Theory]
@@ -43,6 +43,6 @@ public class CostingPolicyTests
     [InlineData(-1)]
     public void BaseUnitCost_NonPositiveBaseQuantity_IsZeroInsteadOfDividingByZero(int baseQty)
     {
-        Assert.Equal(UnitCost.Zero, CostingPolicy.BaseUnitCost(DocumentType.Receipt, 10m, 1m, baseQty));
+        Assert.Equal(UnitCost.Zero, CostingPolicy.BaseUnitCost(DocumentType.Receipt, Money.Rounded(10m), Quantity.Positive(1m), Quantity.Signed(baseQty)));
     }
 }

@@ -64,8 +64,8 @@ public sealed class StockDocumentAuditSubscriberRollbackTests(ApiFixture fixture
         var supplier = await db.Set<Partner>().SingleAsync(s => s.Id == _supplierId);
         var product = await db.Set<Product>().SingleAsync(p => p.Id == _productId);
         var document = StockDocument.Create(DocumentType.Receipt, warehouse, supplier, null, remark, 1, DateTime.UtcNow);
-        document.AssignNumber(no);
-        document.AddLines([StockDocumentLine.Create(product, DocumentType.Receipt, 5m, null, 10m, null)]);
+        document.AssignNumber(DocumentNumber.FromStored(no));
+        document.AddLines([StockDocumentLine.Create(product, DocumentType.Receipt, Quantity.Positive(5m), null, Ims.Domain.Money.Exact(10m, Messages.CostTooPrecise), null)]);
         sp.GetRequiredService<IRepository<StockDocument>>().Add(document);
     }
 
