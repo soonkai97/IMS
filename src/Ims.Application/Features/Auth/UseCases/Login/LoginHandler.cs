@@ -38,7 +38,8 @@ public sealed class LoginHandler(IRepository<User> users, IPasswordHasher hasher
 
         // One message for unknown user, inactive user and wrong password: no account enumeration.
         if (user is null) return Unknown(key);
-        switch (user.Authenticate(passwordOk, now))
+        var decision = user.Authenticate(passwordOk, now);
+        switch (decision)
         {
             case LoginDecision.Inactive:
                 return Unknown(key);
@@ -53,6 +54,13 @@ public sealed class LoginHandler(IRepository<User> users, IPasswordHasher hasher
             case LoginDecision.WrongPassword or LoginDecision.WrongPasswordAndLockout:
                 await uow.SaveChangesAsync(ct);
                 return new Attempt(null, Messages.InvalidCredentials);
+
+            case LoginDecision.PasswordAccepted:
+                break;
+
+            // Fails closed: a decision this handler does not know is never a sign-in (SignInFailsClosedTests).
+            default:
+                throw new InvalidOperationException($"Unhandled login decision {decision}.");
         }
 
         // The rights the token will carry are read first: with no live role there is nothing to write into a token, so nothing else is written either.

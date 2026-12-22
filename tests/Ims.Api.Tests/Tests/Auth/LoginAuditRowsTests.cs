@@ -143,6 +143,32 @@ public class LoginAuditRowsTests(ApiFixture fixture)
     }
 
     [Fact]
+    public async Task Six_wrong_passwords_at_the_same_moment_start_the_lock_once_and_never_twice()
+    {
+        var account = await _accounts.CreateAsync(Roles.Clerk);
+        var mark = await MarkAsync();
+
+        var answers = await Task.WhenAll(Enumerable.Range(0, 6).Select(i => fixture.Anonymous().Auth.LoginAsync(account.Username, "wrong-" + i)));
+
+        // The user row carries a concurrency token and a colliding attempt is retried at most Limits.MaxRetryAttempts times, so with six contenders an attempt can use up its retries and answer 409
+        // instead of 401 (it then leaves nothing, not even a count). What must hold whatever the interleaving: the answers are only 401 or 409; of the S attempts that were answered, the first five are counted
+        // (the fifth starts the lock, exactly one login.lockout row), any later one finds the lock (login.locked) and changes no counter; a lock exists exactly when five were counted.
+        var statuses = answers.Select(a => (int)a.Status).Order().ToList();
+        Assert.All(statuses, s => Assert.True(s is 401 or 409, $"statuses {string.Join(",", statuses)}"));
+        var answered = statuses.Count(s => s == 401);
+        var expected = new List<Pinned>();
+        expected.AddRange(Enumerable.Repeat(Row(account, "login.failed"), Math.Min(answered, Limits.MaxFailedLogins - 1)));
+        if (answered >= Limits.MaxFailedLogins) expected.Add(Row(account, "login.lockout"));
+        expected.AddRange(Enumerable.Repeat(Row(account, "login.locked"), Math.Max(0, answered - Limits.MaxFailedLogins)));
+
+        var message = $"statuses {string.Join(",", statuses)}";
+        Assert.Equal(expected, await TrailAsync(mark, account.Username));
+        var locked = await LockoutAsync(account) is not null;
+        Assert.True(locked == answered >= Limits.MaxFailedLogins, message);
+        Assert.Equal(answered >= Limits.MaxFailedLogins ? 0 : answered, await FailedAsync(account));
+    }
+
+    [Fact]
     public async Task While_locked_every_attempt_writes_login_locked_changes_no_counter_and_issues_no_token_and_only_the_right_password_hears_of_the_lock()
     {
         var account = await _accounts.CreateAsync(Roles.Clerk);
