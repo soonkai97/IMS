@@ -30,7 +30,7 @@ public class ValueObjectUsageTests
     /// 75 since DDD-20, sales PR (76 before, -1): <c>PriceListItem.ListPrice</c> is a <c>Money</c>. <c>PriceListItem.Create</c> keeps a <c>decimal</c> price parameter (the request carries a decimal and the domain validates it); the <c>SalesOrderLine</c> members stay (the price-changed audit row prints the entered price at the scale it was entered, SQL sums the amount; ADR section 11).
     /// </para>
     /// </summary>
-    private const int PrimitiveBaseline = 75;
+    private const int PrimitiveBaseline = 74;
 
     // ---- ValueObjectsStayOffTheWire, over the real source ----
 

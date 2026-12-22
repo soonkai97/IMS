@@ -12,7 +12,7 @@ public class PurchaseOrderLineTests
     {
         var line = Line(5m, 2.5m);
 
-        Assert.Equal((5m, 5m, 2.5m, 12.5m), (line.Qty, line.BaseQty, line.UnitPrice, line.Amount));
+        Assert.Equal((5m, 5m, 2.5m, 12.5m), (line.Qty, line.BaseQty, line.UnitPrice.Value, line.Amount));
         Assert.Equal(PcsId, line.UomId);
         Assert.Equal("note", line.Remark);
     }
