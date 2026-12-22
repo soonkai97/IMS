@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Ims.Api.Tests.Support.MoneyMapping;
 
 /// <summary>
-/// DDD-18 spike. <c>AppDbContext</c> is sealed and <c>PriceListItem.ListPrice</c> is a <c>decimal</c>, so the model that a Money property would give is built from the real model: this customizer runs after
+/// DDD-18 spike. <c>AppDbContext</c> is sealed and <c>PriceListItem.ListPrice</c> was a <c>decimal</c> when the spike was written (it is a <c>Money</c> behind the production <c>MoneyConverter</c> since DDD-20, and these candidates stay as the proof that the other mappings were rejected), so the model that a candidate would give is built from the real model: this customizer runs after
 /// <c>AppDbContext.OnModelCreating</c>, takes <c>PriceListItem</c> out and puts <see cref="MoneyPriceListItem"/> in its place with every rule the real entity has (the same table, key, unique index with its
 /// include and live-row filter, check constraint, foreign keys and audit columns). Only the mapping of <c>ListPrice</c> differs between the subclasses, so whatever the model, the migration differ and the queries
 /// say about one subclass is what the choice of mapping costs. A subclass is one mapping candidate; nothing outside the tests uses any of them.

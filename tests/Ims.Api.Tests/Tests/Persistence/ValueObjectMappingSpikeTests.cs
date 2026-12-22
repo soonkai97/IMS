@@ -17,7 +17,7 @@ namespace Ims.Api.Tests.Tests.Persistence;
 
 /// <summary>
 /// DDD-18, the spike behind <c>docs/architecture/adr-value-objects-persistence.md</c>: how a value object (<see cref="DomainMoney"/>) maps onto <c>PriceListItem.ListPrice</c> without changing the database.
-/// <c>PriceListItem</c> itself is NOT changed here (that is DDD-20); <see cref="MoneyPriceListItem"/> is the entity it would become, put into the real model by <see cref="SpikeModelCustomizer"/>, and the
+/// <c>PriceListItem</c> was not changed by the spike; DDD-20 made <c>ListPrice</c> a <c>Money</c> behind the production <c>MoneyConverter</c> and the real entity is the "today" these tests compare with. <see cref="MoneyPriceListItem"/> is the entity the spike put in its place, put into the real model by <see cref="SpikeModelCustomizer"/>, and the
 /// tests run the chosen mapping (a value converter, <see cref="ConverterCustomizer"/>) against the real, migrated SQL Server database and against the last committed model snapshot. The other candidate
 /// (an EF complex property) is pinned too, so the reasons for not choosing it stay checkable. Each statement of the ADR that says "proved" names one of these tests.
 /// </summary>
@@ -185,42 +185,29 @@ public class ValueObjectMappingSpikeTests(ApiFixture fixture) : IAsyncLifetime
     // ---------- the queries the application runs ----------
 
     [Fact]
-    public async Task The_price_lookup_statement_is_the_same_text_with_the_converter_as_without_it()
+    public async Task The_price_lookup_specification_reads_the_stored_price_through_the_real_converter_as_a_decimal_with_two_places()
     {
+        // The text of the statement is pinned as a literal in SalesMoneyStatementPinTests; this runs it against the real entity.
         var seeded = await SeedAsync(4m);
-        var productIds = new List<int> { seeded.ProductId, seeded.OtherProductId };
-        var listId = seeded.ListId;
-        await using var chosen = Chosen();
         await using var today = Today();
 
-        var spec = SpecificationEvaluator.Default.GetQuery(today.Set<PriceListItem>(), new PriceListItemPricesSpec(listId, productIds));
-        var withDecimal = today.Set<PriceListItem>().Where(i => i.PriceListId == listId && productIds.Contains(i.ProductId)).AsNoTracking().Select(i => new PriceListItemPrice(i.ProductId, i.UomId, i.ListPrice.Value));
-        // The row type of the lookup keeps its decimal (the wire and the callers do not change): the member is read from the object the converter made, in the last Select, which EF runs on the client.
-        var withMoney = chosen.Set<MoneyPriceListItem>().Where(i => i.PriceListId == listId && productIds.Contains(i.ProductId)).AsNoTracking().Select(i => new PriceListItemPrice(i.ProductId, i.UomId, i.ListPrice.Value));
+        var spec = SpecificationEvaluator.Default.GetQuery(today.Set<PriceListItem>(), new PriceListItemPricesSpec(seeded.ListId, [seeded.ProductId, seeded.OtherProductId]));
 
-        Assert.Equal(ModelFacts.Statement(spec), ModelFacts.Statement(withDecimal)); // the hand-written query is the specification's
-        Assert.Equal(ModelFacts.Statement(withDecimal), ModelFacts.Statement(withMoney));
-        Assert.Contains("[p].[ListPrice]", ModelFacts.Statement(withMoney));
-
-        var row = Assert.Single(await withMoney.ToListAsync());
+        Assert.Contains("[p].[ListPrice]", ModelFacts.Statement(spec));
+        var row = Assert.Single(await spec.ToListAsync(), r => r.ProductId == seeded.ProductId);
         Assert.Equal(new PriceListItemPrice(seeded.ProductId, seeded.UomId, 4m), row);
-        Assert.Equal(2, Scale(row.ListPrice));
+        Assert.Equal(2, Scale(row.ListPrice)); // the row type keeps its decimal: the member is read from the object the converter made, in the last Select, which EF runs on the client
     }
 
     [Fact]
-    public async Task The_statement_that_reads_a_list_with_its_products_and_units_is_the_same_text_with_the_converter_as_without_it()
+    public async Task The_list_with_its_products_and_units_loads_the_price_as_a_money_through_the_real_converter()
     {
         var seeded = await SeedAsync(4m);
-        var listId = seeded.ListId;
-        await using var chosen = Chosen();
         await using var today = Today();
 
-        var withDecimal = today.Set<PriceListItem>().Where(i => i.PriceListId == listId).Include(i => i.Product).Include(i => i.Uom).AsNoTracking();
-        var withMoney = chosen.Set<MoneyPriceListItem>().Where(i => i.PriceListId == listId).Include(i => i.Product).Include(i => i.Uom).AsNoTracking();
+        var items = await today.Set<PriceListItem>().Where(i => i.PriceListId == seeded.ListId).Include(i => i.Product).Include(i => i.Uom).AsNoTracking().ToListAsync();
 
-        Assert.Equal(ModelFacts.Statement(withDecimal), ModelFacts.Statement(withMoney));
-        var item = Assert.Single(await withMoney.ToListAsync());
-        Assert.Equal(DomainMoney.Rounded(4m), item.ListPrice);
+        Assert.Equal(DomainMoney.Rounded(4m), items.Single(i => i.ProductId == seeded.ProductId).ListPrice);
     }
 
     [Fact]
