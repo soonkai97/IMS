@@ -307,7 +307,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IClock 
         });
         b.Entity<PriceListItem>(e =>
         {
-            e.Property(x => x.ListPrice).HasColumnType(SqlTypes.Money);
+            e.Property(x => x.ListPrice).HasConversion<MoneyConverter>().HasColumnType(SqlTypes.Money);
             // One price per product and unit in a list. It is also the index of the price lookup (a list, a product, a unit), which reads the price from the index alone.
             e.HasIndex(x => new { x.PriceListId, x.ProductId, x.UomId }).IsUnique().IncludeProperties(x => x.ListPrice);
             e.ToTable(t => t.HasCheckConstraint("CK_PriceListItem_ListPrice", "[ListPrice] > 0"));
