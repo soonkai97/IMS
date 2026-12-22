@@ -217,4 +217,28 @@ public class UnitCostTests
 
         Assert.True(blended <= max);
     }
+
+    // ---- FromStored (DDD-22 review: a stored cost is read as it is) ----
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("2.50")]
+    [InlineData("999999999999")]
+    [InlineData("999999999999.5")]                // above Limits.MaxCostPerBaseUnit and inside decimal(22,10): a legacy row, it must load
+    [InlineData("1.00000000005")]                 // more places than the column keeps: kept as it was given, not rounded
+    public void FromStored_KeepsTheValueAndTheScaleWithoutValidating(string text)
+    {
+        var cost = UnitCost.FromStored(Dec(text));
+
+        Assert.True(SameBits(Dec(text), cost.Value));
+    }
+
+    [Fact]
+    public void FromStored_OfALegacyCostAboveTheLimit_LoadsWhereOfRefuses()
+    {
+        var legacy = Dec("999999999999.5");
+
+        Assert.Throws<DomainException>(() => UnitCost.Of(legacy));
+        Assert.Equal(legacy, UnitCost.FromStored(legacy).Value);
+    }
 }
