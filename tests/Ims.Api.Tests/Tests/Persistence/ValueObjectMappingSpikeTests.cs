@@ -224,7 +224,7 @@ public class ValueObjectMappingSpikeTests(ApiFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_price_list_label_reader_sends_the_same_statement_on_both_models_because_it_never_reads_the_price()
+    public async Task The_price_list_label_reader_never_touches_the_price_list_item_table_so_the_converter_cannot_reach_it()
     {
         var seeded = await SeedAsync(4m);
         var onChosen = new SqlStatementLog();
@@ -238,7 +238,9 @@ public class ValueObjectMappingSpikeTests(ApiFixture fixture) : IAsyncLifetime
         Assert.Equal(b.Skus, a.Skus);
         Assert.Equal(b.UomCodes, a.UomCodes);
         Assert.Equal(onToday.Texts, onChosen.Texts);
-        Assert.DoesNotContain(onChosen.Texts, t => t.Contains("ListPrice", StringComparison.Ordinal));
+        // The reader reads a product's SKU and a unit's code: no statement names the price list item table or its price, so there is nothing for a converter on the price to change.
+        Assert.NotEmpty(onChosen.Texts);
+        Assert.DoesNotContain(onChosen.Texts, t => t.Contains("PriceListItem", StringComparison.Ordinal) || t.Contains("ListPrice", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -262,19 +264,43 @@ public class ValueObjectMappingSpikeTests(ApiFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_comparison_an_order_and_a_maximum_on_the_converted_property_answer_like_the_decimal_column()
+    public async Task A_comparison_an_order_a_contains_and_a_maximum_on_the_converted_property_answer_like_the_decimal_column()
     {
         var seeded = await SeedAsync(4m);
+        await using (var add = Chosen())
+        {
+            add.Add(MoneyPriceListItem.Create(seeded.ListId, seeded.OtherProductId, seeded.OtherUomId, DomainMoney.Rounded(9.5m))); // a second row at another price, so an order and a maximum have something to decide
+            await add.SaveChangesAsync();
+        }
         await using var db = Chosen();
         var items = db.Set<MoneyPriceListItem>().AsNoTracking().Where(i => i.PriceListId == seeded.ListId);
         var three = DomainMoney.Rounded(3m);
         var five = DomainMoney.Rounded(5m);
+        var wanted = new List<DomainMoney> { DomainMoney.Rounded(9.50m), DomainMoney.Rounded(1m) };
 
-        Assert.Equal(1, await items.CountAsync(i => i.ListPrice > three));
-        Assert.Equal(0, await items.CountAsync(i => i.ListPrice > five));
+        Assert.Equal(2, await items.CountAsync(i => i.ListPrice > three));
+        Assert.Equal(1, await items.CountAsync(i => i.ListPrice > five));
+        Assert.Equal(0, await items.CountAsync(i => i.ListPrice > DomainMoney.Rounded(10m)));
         Assert.Equal(1, await items.CountAsync(i => i.ListPrice == DomainMoney.Rounded(4.00m)));
-        Assert.Equal(DomainMoney.Rounded(4m), (await items.OrderBy(i => i.ListPrice).FirstAsync()).ListPrice);
-        Assert.Equal(DomainMoney.Rounded(4m), await items.MaxAsync(i => i.ListPrice));
+        Assert.Equal([DomainMoney.Rounded(4m), DomainMoney.Rounded(9.5m)], (await items.OrderBy(i => i.ListPrice).ToListAsync()).Select(i => i.ListPrice));
+        Assert.Equal([DomainMoney.Rounded(9.5m), DomainMoney.Rounded(4m)], (await items.OrderByDescending(i => i.ListPrice).ToListAsync()).Select(i => i.ListPrice));
+        Assert.Equal(seeded.OtherProductId, await items.Where(i => wanted.Contains(i.ListPrice)).Select(i => i.ProductId).SingleAsync()); // Contains over a list of the value object, executed
+        Assert.Equal(DomainMoney.Rounded(9.5m), await items.MaxAsync(i => i.ListPrice));
+    }
+
+    [Fact]
+    public void A_parameter_that_is_sent_as_another_type_shows_in_the_statement()
+    {
+        var ten = DomainMoney.Rounded(10m);
+        using var chosen = Chosen();
+        using var wrong = SpikeContext.With<WrongPrecisionCustomizer>(Connection);
+
+        var onChosen = ModelFacts.Statement(chosen.Set<MoneyPriceListItem>().Where(i => i.ListPrice == ten));
+        var onWrong = ModelFacts.Statement(wrong.Set<MoneyPriceListItem>().Where(i => i.ListPrice == ten));
+
+        Assert.Contains("DECLARE @p decimal(18,2);", onChosen);
+        Assert.Contains("DECLARE @p decimal(18,4);", onWrong);
+        Assert.NotEqual(onChosen, onWrong);
     }
 
     // ---------- the audit payload ----------

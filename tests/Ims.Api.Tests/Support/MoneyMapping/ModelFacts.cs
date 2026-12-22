@@ -52,14 +52,15 @@ public static partial class ModelFacts
     }
 
     /// <summary>
-    /// The statement of a query with its parameters: the SELECT as EF sends it, with the names of the parameters made alike (a name comes from the variable that holds the value) and the DECLAREs removed,
-    /// so the same query asked on two contexts gives the same text when, and only when, the same SQL goes to the server.
+    /// The statement of a query with its parameters: the SELECT as EF sends it, with the names of the parameters made alike (a name comes from the variable that holds the value) and the VALUES of the
+    /// DECLAREs dropped but their TYPES kept (<c>DECLARE @p decimal(18,2);</c>), so the same query asked on two contexts gives the same text when, and only when, the same SQL goes to the server:
+    /// a parameter that is sent as another type (another precision, say) shows.
     /// </summary>
     public static string Statement(IQueryable query) =>
-        ParameterName().Replace(DeclareLine().Replace(query.ToQueryString(), ""), "@p").Trim().ReplaceLineEndings("\n");
+        ParameterName().Replace(DeclareValue().Replace(query.ToQueryString(), "DECLARE @p $1;"), "@p").Trim().ReplaceLineEndings("\n");
 
-    [GeneratedRegex(@"^DECLARE .*$", RegexOptions.Multiline)]
-    private static partial Regex DeclareLine();
+    [GeneratedRegex(@"^DECLARE @\w+ (.+?) = .*$", RegexOptions.Multiline)]
+    private static partial Regex DeclareValue();
 
     [GeneratedRegex(@"@\w+")]
     private static partial Regex ParameterName();
