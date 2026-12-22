@@ -125,6 +125,49 @@ public class PostingPathValueObjectsTests
         Assert.Equal(UnitCost.Of(2.5m), line.CostPerBaseUnit);
     }
 
+    // ----- the three states that now answer with an existing sentence (each guard is a value object's: removing it turns its test red) -----
+    [Fact]
+    public void AnIssueLineWithAFifthDecimalInItsBaseQuantity_IsRefusedAtPostingWithTheQuantitySentence()
+    {
+        // The API refuses a fifth decimal in the request, and a line in the base unit keeps its quantity as entered, so only the domain can be given one. A receipt already refused it.
+        var doc = NewIssue(2, (_product, 1.00001m)).Submitted();
+        var balance = NewBalance(5, 10m, 2m);
+        var ctx = NewContext(doc);
+
+        var ex = Assert.Throws<DomainException>(() => NewEngine().Post(doc, Balances(balance), ctx));
+
+        Assert.Equal(Messages.QtyTooLarge, ex.Message);
+        Assert.Empty(ctx.Entries);
+    }
+
+    [Fact]
+    public void AReceiptThatTakesTheBalancePastTheColumn_IsRefusedAtPostingWithTheQuantitySentence_AndWritesNoEntry()
+    {
+        // Two lines of 99,999,999,999,999 pass the line limit one by one; together they pass decimal(18,4). SQL Server used to overflow here (a 500).
+        var balance = NewBalance(5, Limits.MaxBaseQuantity, 1m);
+        var doc = NewReceipt(1, (_product, Limits.MaxBaseQuantity, 0m)).Submitted();
+        var ctx = NewContext(doc);
+
+        var ex = Assert.Throws<DomainException>(() => NewEngine().Post(doc, Balances(balance), ctx));
+
+        Assert.Equal(Messages.QtyTooLarge, ex.Message);
+        Assert.Empty(ctx.Entries);
+    }
+
+    [Fact]
+    public void AStoredAverageAboveTheCostCeiling_IsRefusedWhenAnIssueBooksIt()
+    {
+        // Rows the code cannot write (hand-edited, legacy): the column holds 999,999,999,999.5, the ceiling is 999,999,999,999.
+        var balance = NewBalance(5, 10m, 1m).WithPrivate("AvgCost", 999_999_999_999.5m);
+        var doc = NewIssue(2, (_product, 1m)).Submitted();
+        var ctx = NewContext(doc);
+
+        var ex = Assert.Throws<DomainException>(() => NewEngine().Post(doc, Balances(balance), ctx));
+
+        Assert.Equal(Messages.CostTooLargeForUnit, ex.Message);
+        Assert.Empty(ctx.Entries);
+    }
+
     // ----- costing -----
     [Fact]
     public void BaseUnitCost_ReturnsAUnitCost_WhoseValueIsTheStoredDecimal()
