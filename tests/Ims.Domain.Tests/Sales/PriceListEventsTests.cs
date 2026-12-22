@@ -117,7 +117,7 @@ public class PriceListEventsTests
 
         list.ReplaceItems([Item(5, 9m), Item(1, 1m), Item(2, 3.50m), Item(6, 10.5m)]);
 
-        Assert.Equal(3.50m, repriced.ListPrice);   // the kept item now holds the new price: the aggregate took the old one before it was overwritten
+        Assert.Equal(3.50m, repriced.ListPrice.Value);   // the kept item now holds the new price: the aggregate took the old one before it was overwritten
         var updated = Only<PriceListUpdated>(list);
         Assert.Equal(
             [

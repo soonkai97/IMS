@@ -13,9 +13,9 @@ public sealed class PriceListItem : Entity
     public int ProductId { get; private set; }
     public int UomId { get; private set; }
 
-    /// <summary>Money per one <see cref="UomId"/>, at most 2 decimals, above 0.</summary>
+    /// <summary>Money per one <see cref="UomId"/>: two decimals, above 0. A value object stored in the column it always had (<c>MoneyConverter</c>); no text shows the scale it was entered with (a price list prints two places, and its audit row words them).</summary>
     [VisibleWith(Permissions.PricelistManage)]
-    public decimal ListPrice { get; private set; }
+    public Money ListPrice { get; private set; }
 
     public PriceList PriceList { get; private set; } = null!;
     public Product Product { get; private set; } = null!;
@@ -27,15 +27,15 @@ public sealed class PriceListItem : Entity
         if (requireUsable) product.EnsureUsableOnDocuments();
         if (price <= 0) throw new DomainException(Messages.PriceListItemPricePositive);
         if (price > Limits.MaxUnitCost) throw new DomainException(Messages.PriceTooLarge);
-        if (!Money.IsExact(price)) throw new DomainException(Messages.PriceTooPrecise);
+        var listPrice = Money.Exact(price, Messages.PriceTooPrecise); // the order of the refusals is the one it always had: above 0, within the limit, then whole cents (never rounded)
 
         var uom = uomId ?? product.BaseUomId;
         product.ToBaseQuantity(1m, uom); // refuses a unit the product cannot convert
 
         // Only the keys are stored: the product may be a detached read copy, and assigning it as a navigation would make EF insert it again.
-        return new PriceListItem { ProductId = product.Id, UomId = uom, ListPrice = price };
+        return new PriceListItem { ProductId = product.Id, UomId = uom, ListPrice = listPrice };
     }
 
     /// <summary>A save that keeps the item but prices it differently. The price was checked when the new item was built.</summary>
-    internal void Reprice(decimal price) => ListPrice = price;
+    internal void Reprice(Money price) => ListPrice = price;
 }

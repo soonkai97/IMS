@@ -27,9 +27,10 @@ public class ValueObjectUsageTests
     /// 82 since DDD-16 (80 before, +2): <c>StockDocumentSubmitted.Amount</c>, the property and the constructor parameter. The Submitted row prints the sum of the lines as they hold it: lines loaded from the database and lines valued at the average cost have two places, but a line capped at <c>Limits.MaxLineAmount</c> (a whole number) prints none, and a <c>Money</c> always has two, so carrying one could change a stored row. Same way back: an owner decision, then lower this number by 2 more.
     /// 77 since DDD-21 (82 before, -5): <c>StockBalance.Receive</c>, <c>Issue</c> and <c>Unreceive</c>, <c>StockLedgerEntry.Create</c> and <c>PostingContext.AddEntry</c> take <c>Quantity</c> and <c>UnitCost</c>. What stays, on purpose: the <c>StockBalance</c> and <c>StockLedgerEntry</c> properties (level 1: the entity keeps its decimal, DDD-18 and the ADR), and <c>CostingPolicy.BaseUnitCost</c>, which returns a <c>UnitCost</c> but still takes the entered cost per unit and the entered and base quantities as decimals (an entered quantity has any scale, and a base-unit line keeps its base quantity as it was entered; DDD-22 moves them with the line factories).
     /// 76 since DDD-19 (77 before, -1): <c>UomConversion.Factor</c> is a <c>ConversionFactor</c>. Its create and change signatures keep a <c>decimal</c> parameter (the request carries a decimal and the domain validates it).
+    /// 75 since DDD-20, sales PR (76 before, -1): <c>PriceListItem.ListPrice</c> is a <c>Money</c>. <c>PriceListItem.Create</c> keeps a <c>decimal</c> price parameter (the request carries a decimal and the domain validates it); the <c>SalesOrderLine</c> members stay (the price-changed audit row prints the entered price at the scale it was entered, SQL sums the amount; ADR section 11).
     /// </para>
     /// </summary>
-    private const int PrimitiveBaseline = 76;
+    private const int PrimitiveBaseline = 75;
 
     // ---- ValueObjectsStayOffTheWire, over the real source ----
 

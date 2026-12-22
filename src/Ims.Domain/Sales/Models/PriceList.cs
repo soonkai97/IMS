@@ -123,19 +123,19 @@ public sealed class PriceList : AggregateRoot
     private PriceListSummary Summary() => new(Name, IsDefault, CustomerId, _items.Count);
 
     /// <summary>An item as it is now: its key and its price, copied, so it does not follow the item when the item is repriced.</summary>
-    private static (int ProductId, int UomId, decimal Price) Priced(PriceListItem item) => (item.ProductId, item.UomId, item.ListPrice);
+    private static (int ProductId, int UomId, Money Price) Priced(PriceListItem item) => (item.ProductId, item.UomId, item.ListPrice);
 
     /// <summary>The prices that went from <paramref name="was"/> to <paramref name="now"/>: those added (in the order of now), then those removed (in the order of was), then those repriced (in the order of now).</summary>
-    private static List<PriceChange> Changes(IReadOnlyCollection<(int ProductId, int UomId, decimal Price)> was, IReadOnlyCollection<(int ProductId, int UomId, decimal Price)> now)
+    private static List<PriceChange> Changes(IReadOnlyCollection<(int ProductId, int UomId, Money Price)> was, IReadOnlyCollection<(int ProductId, int UomId, Money Price)> now)
     {
         var before = was.ToDictionary(i => (i.ProductId, i.UomId), i => i.Price);
         var after = now.ToDictionary(i => (i.ProductId, i.UomId), i => i.Price);
 
         var changes = new List<PriceChange>();
-        changes.AddRange(now.Where(i => !before.ContainsKey((i.ProductId, i.UomId))).Select(i => new PriceChange(PriceChangeKind.Added, i.ProductId, i.UomId, null, Money.Rounded(i.Price))));
-        changes.AddRange(was.Where(i => !after.ContainsKey((i.ProductId, i.UomId))).Select(i => new PriceChange(PriceChangeKind.Removed, i.ProductId, i.UomId, Money.Rounded(i.Price), null)));
+        changes.AddRange(now.Where(i => !before.ContainsKey((i.ProductId, i.UomId))).Select(i => new PriceChange(PriceChangeKind.Added, i.ProductId, i.UomId, null, i.Price)));
+        changes.AddRange(was.Where(i => !after.ContainsKey((i.ProductId, i.UomId))).Select(i => new PriceChange(PriceChangeKind.Removed, i.ProductId, i.UomId, i.Price, null)));
         changes.AddRange(now.Where(i => before.TryGetValue((i.ProductId, i.UomId), out var old) && old != i.Price)
-            .Select(i => new PriceChange(PriceChangeKind.Repriced, i.ProductId, i.UomId, Money.Rounded(before[(i.ProductId, i.UomId)]), Money.Rounded(i.Price))));
+            .Select(i => new PriceChange(PriceChangeKind.Repriced, i.ProductId, i.UomId, before[(i.ProductId, i.UomId)], i.Price)));
         return changes;
     }
 }
