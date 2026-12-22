@@ -139,7 +139,7 @@ public class StockDocumentEventsTests
         sale.AssignNumber("ISS-WH1-2601-0009");
         sale.AddLines([NewLine(NewProduct(), DocumentType.Issue, 8m, lineId: 21)]);
         sale.Submit(Submitter, requiresApproval: false, Now);
-        sale.MarkPosted(Approver, Now);
+        sale.MarkPosted(Approver, Now, overrideUsed: false);
         sale.ClearDomainEvents();
         var draft = StockDocument.CreateReturn(sale, Creator, Now);
         draft.AssignNumber(Number);
@@ -369,7 +369,7 @@ public class StockDocumentEventsTests
         approved.ClearDomainEvents();
         var posted = Draft();
         posted.Submit(Submitter, requiresApproval: false, Now);
-        posted.MarkPosted(Approver, Now);
+        posted.MarkPosted(Approver, Now, overrideUsed: false);
         posted.ClearDomainEvents();
 
         Assert.Throws<DomainException>(() => approved.Cancel(null));   // an approved document needs a reason
@@ -393,7 +393,7 @@ public class StockDocumentEventsTests
     {
         var doc = Approved();
 
-        doc.MarkPosted(Approver, Now);
+        doc.MarkPosted(Approver, Now, overrideUsed: false);
 
         Assert.Equal(new StockDocumentPosted(Number, DocumentStatus.Approved, DocumentStatus.Posted, OverrideUsed: false, DocumentLink.None), Only<StockDocumentPosted>(doc));
     }
@@ -405,7 +405,7 @@ public class StockDocumentEventsTests
         doc.Submit(Submitter, requiresApproval: false, Now);
         doc.ClearDomainEvents();
 
-        doc.MarkPosted(Approver, Now);
+        doc.MarkPosted(Approver, Now, overrideUsed: false);
 
         Assert.Equal(DocumentStatus.Submitted, Only<StockDocumentPosted>(doc).StatusBefore);
     }
@@ -433,7 +433,7 @@ public class StockDocumentEventsTests
         delivery.Submit(Submitter, requiresApproval: false, Now);
         delivery.ClearDomainEvents();
 
-        delivery.MarkPosted(Approver, Now);
+        delivery.MarkPosted(Approver, Now, overrideUsed: false);
 
         Assert.Equal(new DocumentLink(DocumentLinkKind.SalesOrder, 33), Only<StockDocumentPosted>(delivery).Link);
     }
@@ -444,8 +444,8 @@ public class StockDocumentEventsTests
         var draft = Draft();
         var submitted = SubmittedForApproval();   // it needs an approval first
 
-        Assert.Throws<DomainException>(() => draft.MarkPosted(Approver, Now));
-        Assert.Throws<DomainException>(() => submitted.MarkPosted(Approver, Now));
+        Assert.Throws<DomainException>(() => draft.MarkPosted(Approver, Now, overrideUsed: false));
+        Assert.Throws<DomainException>(() => submitted.MarkPosted(Approver, Now, overrideUsed: false));
 
         Assert.Empty(draft.DomainEvents);
         Assert.Empty(submitted.DomainEvents);
@@ -455,7 +455,7 @@ public class StockDocumentEventsTests
     public void Reversing_raises_Reversed_with_the_status_change_and_the_trimmed_reason()
     {
         var doc = Approved();
-        doc.MarkPosted(Approver, Now);
+        doc.MarkPosted(Approver, Now, overrideUsed: false);
         doc.ClearDomainEvents();
 
         doc.MarkReversed("  customer returned the goods  ", Now, Approver);
@@ -468,7 +468,7 @@ public class StockDocumentEventsTests
     {
         var notPosted = Approved();
         var posted = Approved();
-        posted.MarkPosted(Approver, Now);
+        posted.MarkPosted(Approver, Now, overrideUsed: false);
         posted.ClearDomainEvents();
 
         Assert.Throws<DomainException>(() => notPosted.MarkReversed("customer returned the goods", Now, Approver));
@@ -483,7 +483,7 @@ public class StockDocumentEventsTests
     {
         var doc = Approved();
 
-        doc.MarkPosted(Approver, Now);
+        doc.MarkPosted(Approver, Now, overrideUsed: false);
         doc.MarkReversed("customer returned the goods", Now, Approver);
 
         Assert.Equal([typeof(StockDocumentPosted), typeof(StockDocumentReversed)], doc.DomainEvents.Select(e => e.GetType()));

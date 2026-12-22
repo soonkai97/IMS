@@ -1,3 +1,4 @@
+using System.Net;
 using Ims.Api.Tests.Builders;
 using Ims.Api.Tests.Harness;
 using Ims.Api.Tests.Support;
@@ -101,7 +102,8 @@ public class StockDocumentPostingAuditRowsTests(ApiFixture fixture) : IAsyncLife
 
         var refused = await _s.Admin.Documents.PostAsync(submitted.Id);
 
-        Assert.False(refused.IsSuccess);
+        var problem = refused.ShouldBeProblem(HttpStatusCode.Conflict, "Insufficient stock");
+        Assert.Equal("insufficient_stock", problem.Code);
         Assert.DoesNotContain(await TrailAsync(submitted.No), r => r.Action == AuditActions.DocumentPosted);
         Assert.NotEqual(DocumentStatus.Posted, (await _s.GetAsync(submitted.Id)).Status);
     }
@@ -116,7 +118,7 @@ public class StockDocumentPostingAuditRowsTests(ApiFixture fixture) : IAsyncLife
 
         var refused = await _s.Admin.Documents.PostAsync(submitted.Id);
 
-        Assert.False(refused.IsSuccess);
+        Assert.Equal(Messages.ApprovalRequiredToPost, refused.ShouldBeProblem(HttpStatusCode.BadRequest).Detail);
         Assert.Equal(["document.created", "document.submitted"], (await TrailAsync(submitted.No)).Select(r => r.Action));
     }
 

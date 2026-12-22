@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using Ims.Api.Tests.Builders;
 using Ims.Api.Tests.Clients;
 using Ims.Api.Tests.Harness;
@@ -408,7 +409,8 @@ public class SalesOrderAuditRowsTests(ApiFixture fixture) : IAsyncLifetime
 
         var refused = await _s.Admin.Documents.PostAsync(ready.Id, ready.ConcurrencyToken);
 
-        Assert.False(refused.IsSuccess);
+        var problem = refused.ShouldBeProblem(HttpStatusCode.Conflict, "Insufficient stock");
+        Assert.Equal("insufficient_stock", problem.Code);
         Assert.Equal(SalesOrderStatus.Approved, (await _s.ReadAsync(order.Id)).Status);
         Assert.Equal(["sales-order.created", "sales-order.submitted"], (await TrailAsync(order)).Select(r => r.Action));
         Assert.DoesNotContain(await RowsAsync(AuditEntities.StockDocument, ready.No), r => r.Action == AuditActions.DocumentPosted);

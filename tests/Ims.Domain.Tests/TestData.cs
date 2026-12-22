@@ -103,7 +103,7 @@ public static class TestData
     public static StockDocument NewPostedReceipt()
     {
         var doc = NewSubmittedReceipt(requiresApproval: false);
-        doc.MarkPosted(Approver, Now);
+        doc.MarkPosted(Approver, Now, overrideUsed: false);
         return doc;
     }
 
