@@ -12,7 +12,7 @@ public class CostingPolicyTests
     {
         var result = CostingPolicy.BaseUnitCost(DocumentType.Receipt, (decimal)cost, (decimal)enteredQty, (decimal)baseQty);
 
-        Assert.Equal((decimal)expected, result);
+        Assert.Equal((decimal)expected, result.Value);
     }
 
     [Fact]
@@ -20,13 +20,13 @@ public class CostingPolicyTests
     {
         var perBase = CostingPolicy.BaseUnitCost(DocumentType.Receipt, 120m, 3m, 36m);
 
-        Assert.Equal(3m * 120m, 36m * perBase);
+        Assert.Equal(3m * 120m, 36m * perBase.Value);
     }
 
     [Fact]
     public void BaseUnitCost_ReceiptWithoutCost_IsZero()
     {
-        Assert.Equal(0m, CostingPolicy.BaseUnitCost(DocumentType.Receipt, null, 3m, 36m));
+        Assert.Equal(UnitCost.Zero, CostingPolicy.BaseUnitCost(DocumentType.Receipt, null, 3m, 36m));
     }
 
     [Theory]
@@ -35,7 +35,7 @@ public class CostingPolicyTests
     [InlineData(DocumentType.Adjust)]
     public void BaseUnitCost_NonReceipt_IsZeroEvenWithACost(DocumentType type)
     {
-        Assert.Equal(0m, CostingPolicy.BaseUnitCost(type, 50m, 1m, 1m));
+        Assert.Equal(UnitCost.Zero, CostingPolicy.BaseUnitCost(type, 50m, 1m, 1m));
     }
 
     [Theory]
@@ -43,6 +43,6 @@ public class CostingPolicyTests
     [InlineData(-1)]
     public void BaseUnitCost_NonPositiveBaseQuantity_IsZeroInsteadOfDividingByZero(int baseQty)
     {
-        Assert.Equal(0m, CostingPolicy.BaseUnitCost(DocumentType.Receipt, 10m, 1m, baseQty));
+        Assert.Equal(UnitCost.Zero, CostingPolicy.BaseUnitCost(DocumentType.Receipt, 10m, 1m, baseQty));
     }
 }

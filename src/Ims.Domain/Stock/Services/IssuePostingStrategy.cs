@@ -17,17 +17,17 @@ public sealed class IssuePostingStrategy : IPostingStrategy
             ctx.NoteOverrideUsed();
         }
 
-        var cost = balance.Issue(line.BaseQty, allowNegative: true);
-        line.BookIssueCost(cost);
-        ctx.AddEntry(line, -line.BaseQty, balance.QtyOnHand, cost, LedgerReason.Issue);
+        var cost = balance.Issue(line.BaseQuantity, allowNegative: true);
+        line.BookIssueCost(cost.Value);
+        ctx.AddEntry(line, line.NegatedBaseQuantity, balance.OnHand, cost, LedgerReason.Issue);
     }
 
     /// <summary>Undo an issue: put the stock back at the cost it left at.</summary>
-    public decimal StockChangeOnReverse(StockDocumentLine line) => +line.BaseQty;
+    public Quantity StockChangeOnReverse(StockDocumentLine line) => line.BaseQuantity;
 
     public void Reverse(StockDocumentLine line, StockBalance balance, PostingContext ctx)
     {
-        balance.Receive(line.BaseQty, line.UnitCost, line.Id); // stock in: no earlier receipt is the latest one any more
-        ctx.AddEntry(line, +line.BaseQty, balance.QtyOnHand, line.UnitCost, LedgerReason.Reversal);
+        balance.Receive(line.BaseQuantity, line.CostPerBaseUnit, line.Id); // stock in: no earlier receipt is the latest one any more
+        ctx.AddEntry(line, line.BaseQuantity, balance.OnHand, line.CostPerBaseUnit, LedgerReason.Reversal);
     }
 }

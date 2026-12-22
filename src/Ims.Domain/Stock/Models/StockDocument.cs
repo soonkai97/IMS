@@ -413,7 +413,7 @@ public sealed class StockDocument : AggregateRoot
     }
 
     /// <param name="overrideUsed">A line took stock below zero under the approver's override (BR-03): the posting run knows it, the audit row of the posting prints it.</param>
-    public void MarkPosted(int userId, DateTime utcNow, bool overrideUsed = false)
+    public void MarkPosted(int userId, DateTime utcNow, bool overrideUsed)
     {
         EnsureCanPost();
         var before = Status;

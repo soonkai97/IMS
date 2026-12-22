@@ -27,14 +27,14 @@ public sealed class StockLedgerEntry : AuditableEntity
     public StockDocument SourceDocument { get; private set; } = null!;
     public User Creator { get; private set; } = null!;
 
-    public static StockLedgerEntry Create(StockDocument source, int productId, decimal qtyDelta, decimal balanceAfter, decimal unitCost, LedgerReason reason, int createdBy, DateTime at) =>
+    public static StockLedgerEntry Create(StockDocument source, int productId, Quantity qtyDelta, Quantity balanceAfter, UnitCost unitCost, LedgerReason reason, int createdBy, DateTime at) =>
         new()
         {
             ProductId = productId,
             WarehouseId = source.WarehouseId,
-            QtyDelta = qtyDelta,
-            BalanceAfter = balanceAfter,
-            UnitCost = unitCost,
+            QtyDelta = qtyDelta.Value,
+            BalanceAfter = balanceAfter.Value,
+            UnitCost = unitCost.Value,
             SourceDocId = source.Id,
             Reason = reason,
             OccurredAt = at,

@@ -9,7 +9,7 @@ public class ReturnTests
         var doc = StockDocument.Create(DocumentType.Issue, NewWarehouse(), NewCustomer(), purpose, null, Creator, Now).WithId(10);
         doc.AddLines([NewLine(NewProduct(1, "A"), DocumentType.Issue, 8m, lineId: 21), NewLine(NewProduct(2, "B"), DocumentType.Issue, 4m, lineId: 20)]); // keys out of the order given
         doc.Submit(Submitter, requiresApproval: false, Now);
-        doc.MarkPosted(Approver, Now);
+        doc.MarkPosted(Approver, Now, overrideUsed: false);
         return doc;
     }
 
@@ -50,7 +50,7 @@ public class ReturnTests
         var asReturn = StockDocument.CreateReturn(posted, Creator, Now);
         asReturn.AddLines([NewLine(NewProduct(), DocumentType.Issue, 1m)]);
         asReturn.Submit(Submitter, requiresApproval: false, Now);
-        asReturn.MarkPosted(Approver, Now);
+        asReturn.MarkPosted(Approver, Now, overrideUsed: false);
         Assert.Equal(Messages.ReturnOfAReturn(asReturn.No), Assert.Throws<DomainException>(() => StockDocument.CreateReturn(asReturn, Creator, Now)).Message);
     }
 

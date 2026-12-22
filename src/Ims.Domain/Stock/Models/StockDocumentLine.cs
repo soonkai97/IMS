@@ -35,6 +35,15 @@ public sealed class StockDocumentLine : Entity
     public int? ReturnOfLineNo { get; private set; }
 
 
+    /// <summary>The base quantity as a value, for the posting path: a movement, any sign, within the bound of a line.</summary>
+    internal Quantity BaseQuantity => Quantity.Signed(BaseQty);
+
+    /// <summary>The base quantity that leaves when this line is taken out (a receipt reversed, an issue posted).</summary>
+    internal Quantity NegatedBaseQuantity => Quantity.Signed(-BaseQty);
+
+    /// <summary>The cost per base unit as a value, for the posting path.</summary>
+    internal UnitCost CostPerBaseUnit => Ims.Domain.UnitCost.Of(UnitCost);
+
     /// <summary>The average cost of the product just before this receipt line posted. Set at posting, only on receipt lines; null before that and for lines posted before it was recorded.</summary>
     [VisibleWith(Permissions.ValuationView)]
     public decimal? AvgCostBefore { get; private set; }
@@ -106,7 +115,7 @@ public sealed class StockDocumentLine : Entity
             Qty = qty,
             UomId = uom,
             BaseQty = baseQty,
-            UnitCost = CostingPolicy.BaseUnitCost(documentType, typed, qty, baseQty),
+            UnitCost = CostingPolicy.BaseUnitCost(documentType, typed, qty, baseQty).Value,
             Remark = remark,
             EnteredUnitCost = enteredCost,
             Amount = EnsureAmountFits(Money.Amount(qty, enteredCost)),

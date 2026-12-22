@@ -11,5 +11,5 @@ public interface IPostingStrategy
     void Reverse(StockDocumentLine line, StockBalance balance, PostingContext ctx);
 
     /// <summary>The change to the balance if this line were reversed: negative when stock would leave (reversing a receipt), positive when it would come back.</summary>
-    decimal StockChangeOnReverse(StockDocumentLine line);
+    Quantity StockChangeOnReverse(StockDocumentLine line);
 }
