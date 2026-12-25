@@ -147,7 +147,7 @@ public sealed class PurchaseOrder : AggregateRoot
     {
         if (Status != PurchaseOrderStatus.Draft)
             throw new DomainException(Messages.PurchaseOrderOnlyDraftCanSubmit(Status));
-        if (Lines.Where(l => l.UnitPrice <= 0).Select(l => l.LineNo).ToList() is { Count: > 0 } unpriced)
+        if (Lines.Where(l => l.UnitPrice <= Money.Zero).Select(l => l.LineNo).ToList() is { Count: > 0 } unpriced)
             throw new DomainException(Messages.PurchaseOrderLinesNeedPrice(unpriced));
 
         var before = Status;

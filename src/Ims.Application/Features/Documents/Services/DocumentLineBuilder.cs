@@ -71,7 +71,7 @@ public sealed class DocumentLineBuilder(IReadRepository<Product> products, IIdMa
                 else if (problem is not null) orderErrors[ErrorKeys.Normalize($"Data.Lines[{index}].PurchaseOrderLineNo")] = [problem];
                 else
                 {
-                    var price = costIsUsed && i.UnitCost is { } typed ? typed : orderLine!.UnitPrice;
+                    var price = costIsUsed && i.UnitCost is { } typed ? typed : orderLine!.UnitPrice.Value;
                     lines.Add(StockDocumentLine.Create(product.UsableOnDocuments(), type, Quantity.Positive(i.Qty), uomId, EnteredCost(price), i.Remark, costFromAverage: false, purchaseOrderLineNo: orderLine!.LineNo));
                 }
                 continue;

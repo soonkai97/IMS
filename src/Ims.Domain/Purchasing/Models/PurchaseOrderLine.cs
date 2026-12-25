@@ -21,9 +21,9 @@ public sealed class PurchaseOrderLine : Entity
     /// <summary>Quantity converted to the product's base unit. Received quantities are summed in it.</summary>
     public decimal BaseQty { get; private set; }
 
-    /// <summary>The price per ENTERED unit, in money (2 decimals): what the buyer typed. 0.00 is allowed on a draft (a reorder draft starts there).</summary>
+    /// <summary>The price per ENTERED unit, in money (2 decimals): what the buyer typed. 0.00 is allowed on a draft (a reorder draft starts there). A value object stored in the column it always had (<c>MoneyConverter</c>): no text shows the scale it was entered with (every read comes from the column, and the audit rows print the order total).</summary>
     [VisibleWith(Permissions.CostView)]
-    public decimal UnitPrice { get; private set; }
+    public Money UnitPrice { get; private set; }
 
     /// <summary>The value of the line in money, stored when the line was built: <c>round(qty x unit price, 2)</c>, half away from zero (<see cref="Money.Rounding"/>). An order total is the sum of these.</summary>
     [VisibleWith(Permissions.CostView)]
@@ -41,7 +41,7 @@ public sealed class PurchaseOrderLine : Entity
         if (qty <= 0) throw new DomainException(Messages.QtyPositive);
         if (unitPrice < 0) throw new DomainException(Messages.PriceNegative);
         if (unitPrice > Limits.MaxUnitCost) throw new DomainException(Messages.PriceTooLarge);
-        if (!Money.IsExact(unitPrice)) throw new DomainException(Messages.PriceTooPrecise);
+        var price = Money.Exact(unitPrice, Messages.PriceTooPrecise); // the order of the refusals is the one it always had: quantity, negative, too large, whole cents (never rounded), then the unit
 
         var uom = uomId ?? product.BaseUomId;
         var baseQty = product.ToBaseQuantity(qty, uom);
@@ -50,7 +50,7 @@ public sealed class PurchaseOrderLine : Entity
         if (amount > Limits.MaxLineAmount) throw new DomainException(Messages.LineAmountTooLarge);
 
         // Only the key is stored: the product may be a detached read copy, and assigning it as a navigation would make EF insert it again.
-        return new PurchaseOrderLine { ProductId = product.Id, Qty = qty, UomId = uom, BaseQty = baseQty, UnitPrice = unitPrice, Amount = amount, Remark = remark };
+        return new PurchaseOrderLine { ProductId = product.Id, Qty = qty, UomId = uom, BaseQty = baseQty, UnitPrice = price, Amount = amount, Remark = remark };
     }
 
     internal void Number(int lineNo) => LineNo = lineNo;

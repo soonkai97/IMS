@@ -29,9 +29,10 @@ public class ValueObjectUsageTests
     /// 76 since DDD-19 (77 before, -1): <c>UomConversion.Factor</c> is a <c>ConversionFactor</c>. Its create and change signatures keep a <c>decimal</c> parameter (the request carries a decimal and the domain validates it).
     /// 75 since DDD-20, sales PR (76 before, -1): <c>PriceListItem.ListPrice</c> is a <c>Money</c>. <c>PriceListItem.Create</c> keeps a <c>decimal</c> price parameter (the request carries a decimal and the domain validates it); the <c>SalesOrderLine</c> members stay (the price-changed audit row prints the entered price at the scale it was entered, SQL sums the amount; ADR section 11).
     /// 72 since DDD-22 (75 before, -3): <c>StockDocumentLine.Create</c> and <c>CreateReturn</c> take <c>Quantity</c>, <c>Money</c> and <c>UnitCost</c>, and <c>CostingPolicy.BaseUnitCost</c> takes <c>Money</c> and two <c>Quantity</c>. What stays, on purpose: the line properties (level 1: the columns are summed, searched and projected by SQL, so the entity keeps its decimal), <c>Product.ToBaseQuantity</c> and <c>UnitConversion.ToBase</c> (the sales and purchase lines still call them with decimals, DDD-20), and the average-cost dictionaries of <c>EstimateIssueCosts</c> and <c>ApplyKnownReceiptCosts</c> (they are not counted: their parameter is not a decimal).
+    /// DDD-20, purchasing PR: <c>PurchaseOrderLine.UnitPrice</c> is a <c>Money</c> (-1 once it merges with the number above; ADR section 12). The factory keeps a <c>decimal</c> price parameter and <c>Amount</c> stays a decimal (SQL sums it).
     /// </para>
     /// </summary>
-    private const int PrimitiveBaseline = 72;
+    private const int PrimitiveBaseline = 71;
 
     // ---- ValueObjectsStayOffTheWire, over the real source ----
 

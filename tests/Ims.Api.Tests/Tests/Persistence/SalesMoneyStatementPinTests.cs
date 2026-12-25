@@ -7,7 +7,7 @@ using Ims.Infrastructure.Persistence;
 namespace Ims.Api.Tests.Tests.Persistence;
 
 /// <summary>
-/// DDD-20 (sales): the statements that read the price columns, pinned on <c>main</c> first. <c>PriceListItem.ListPrice</c> is read by two specifications (the price lookup and the list reader) and
+/// DDD-20 (sales): the statements that read the price columns, pinned on <c>main</c> first. <c>PriceListItem.ListPrice</c> is read by three specifications (the price lookup, the list reader and <c>PriceListForUpdateSpec</c>, the tracked load of an update or a delete) and
 /// <c>SalesOrderLine.SellingPrice</c> by the order detail; <c>SellingAmount</c> is summed in SQL by the detail and the list. After the slice the text must be the same: a value object on a column changes only
 /// what the client does with the value it reads, never what is sent. No database is opened: the statement is only built.
 /// </summary>
@@ -147,6 +147,31 @@ public class SalesMoneyStatementPinTests
     public void The_price_lookup_reads_the_price_column_from_the_unique_index_alone()
     {
         Assert.Equal(PriceLookup, Of(new PriceListItemPricesSpec(1, [1, 2])));
+    }
+
+    private static readonly string PriceListForUpdate = """
+            DECLARE @p uniqueIdentifier;
+
+            SELECT [p].[Id], [p].[CustomerId], [p].[IsDefault], [p].[Name], [p].[PublicId], [p].[REC_CREDATE], [p].[REC_CREATOR], [p].[REC_DELETED], [p].[REC_REVDATE], [p].[REC_REVISOR], [p].[ROW_VERSION], [p1].[Id], [p1].[Contact], [p1].[IsActive], [p1].[Name], [p1].[PublicId], [p1].[REC_CREDATE], [p1].[REC_CREATOR], [p1].[REC_DELETED], [p1].[REC_REVDATE], [p1].[REC_REVISOR], [p1].[ROW_VERSION], [p1].[Type], [p3].[Id], [p3].[ListPrice], [p3].[PriceListId], [p3].[ProductId], [p3].[REC_CREDATE], [p3].[REC_CREATOR], [p3].[REC_DELETED], [p3].[REC_REVDATE], [p3].[REC_REVISOR], [p3].[ROW_VERSION], [p3].[UomId]
+            FROM [PriceList] AS [p]
+            LEFT JOIN (
+                SELECT [p0].[Id], [p0].[Contact], [p0].[IsActive], [p0].[Name], [p0].[PublicId], [p0].[REC_CREDATE], [p0].[REC_CREATOR], [p0].[REC_DELETED], [p0].[REC_REVDATE], [p0].[REC_REVISOR], [p0].[ROW_VERSION], [p0].[Type]
+                FROM [Partner] AS [p0]
+                WHERE [p0].[REC_DELETED] = CAST(0 AS bit)
+            ) AS [p1] ON [p].[CustomerId] = [p1].[Id]
+            LEFT JOIN (
+                SELECT [p2].[Id], [p2].[ListPrice], [p2].[PriceListId], [p2].[ProductId], [p2].[REC_CREDATE], [p2].[REC_CREATOR], [p2].[REC_DELETED], [p2].[REC_REVDATE], [p2].[REC_REVISOR], [p2].[ROW_VERSION], [p2].[UomId]
+                FROM [PriceListItem] AS [p2]
+                WHERE [p2].[REC_DELETED] = CAST(0 AS bit)
+            ) AS [p3] ON [p].[Id] = [p3].[PriceListId]
+            WHERE [p].[REC_DELETED] = CAST(0 AS bit) AND [p].[PublicId] = @p
+            ORDER BY [p].[Id], [p1].[Id]
+            """.ReplaceLineEndings("\n");
+
+    [Fact]
+    public void The_price_list_update_load_reads_the_price_column_with_the_items_and_the_customer()
+    {
+        Assert.Equal(PriceListForUpdate, Of(new PriceListForUpdateSpec(Guid.Empty)));
     }
 
     [Fact]
