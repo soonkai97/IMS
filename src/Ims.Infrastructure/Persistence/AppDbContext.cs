@@ -470,13 +470,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IClock 
     {
         int? userId = current is { IsAuthenticated: true } ? current.UserId : null;
         var now = clock.UtcNow;
-        TouchDocumentsWithChangedLines();
-        TouchPurchaseOrdersWithChangedLines();
-        TouchSalesOrdersWithChangedLines();
-        TouchPriceListsWithChangedItems();
-        TouchRolesWithChangedGrants();
+        var entries = ChangeTracker.Entries<AuditableEntity>().ToList(); // read once: every enumeration detects changes again
+        TouchRootsWithChangedChildren(entries); // before the loop below, which turns a deleted child into a modified one
 
-        foreach (var e in ChangeTracker.Entries<AuditableEntity>().ToList())
+        foreach (var e in entries)
         {
             switch (e.State)
             {
@@ -503,78 +500,24 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IClock 
     /// <see cref="AuditableEntity.MarkDeleted"/>. Read from the entry itself: an <see cref="EntityEntry"/> is made again by every <c>Entries()</c> call, so a set of
     /// entries kept between the two calls never matches, and the deletion would be reported as an update with no audited property changed (which writes no row).
     /// </summary>
-    private static bool IsSoftDelete(EntityEntry e) =>
+    internal static bool IsSoftDelete(EntityEntry e) =>
         e.State == EntityState.Modified && e.Property(nameof(AuditableEntity.RecDeleted)) is { OriginalValue: false, CurrentValue: true };
 
     /// <summary>
-    /// A document is its header plus its lines. When only lines are added, changed or removed the header row would stay untouched and keep
-    /// its ROW_VERSION, so the concurrency token the API hands out (ETag) would not notice an edit. Marking the header as revised moves it.
+    /// Marks an unchanged root as revised when a child of it changed, for every pair of <see cref="TouchedRoots"/>, so its ROW_VERSION (the concurrency token) moves. Only roots that are already tracked
+    /// are touched (nothing is loaded), and the child names its root by the current value of its foreign key.
     /// </summary>
-    private void TouchDocumentsWithChangedLines()
+    private static void TouchRootsWithChangedChildren(List<EntityEntry<AuditableEntity>> entries)
     {
-        var documentIds = ChangeTracker.Entries<StockDocumentLine>()
-            .Where(l => l.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
-            .Select(l => l.Property(x => x.DocumentId).CurrentValue)
-            .ToHashSet();
-        if (documentIds.Count == 0) return;
+        var changed = new HashSet<(Type Root, int Id)>();
+        foreach (var e in entries)
+            if (TouchedRoots.ByChild.TryGetValue(e.Metadata.ClrType, out var touch) && touch.Counts(e))
+                changed.Add((touch.Root, (int)e.Property(touch.ForeignKey).CurrentValue!));
+        if (changed.Count == 0) return;
 
-        foreach (var document in ChangeTracker.Entries<StockDocument>().Where(d => d.State == EntityState.Unchanged && documentIds.Contains(d.Entity.Id)))
-            document.Property(nameof(AuditableEntity.RecRevDate)).IsModified = true;
-    }
-
-    /// <summary>The same for a purchase order and its lines: an edit that only replaces lines must still move the order's ROW_VERSION, or its concurrency token would not notice it.</summary>
-    private void TouchPurchaseOrdersWithChangedLines()
-    {
-        var orderIds = ChangeTracker.Entries<PurchaseOrderLine>()
-            .Where(l => l.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
-            .Select(l => l.Property(x => x.PurchaseOrderId).CurrentValue)
-            .ToHashSet();
-        if (orderIds.Count == 0) return;
-
-        foreach (var order in ChangeTracker.Entries<PurchaseOrder>().Where(o => o.State == EntityState.Unchanged && orderIds.Contains(o.Entity.Id)))
-            order.Property(nameof(AuditableEntity.RecRevDate)).IsModified = true;
-    }
-
-    /// <summary>The same for a sales order and its lines: an edit that only replaces lines must still move the order's ROW_VERSION, or its concurrency token would not notice it.</summary>
-    private void TouchSalesOrdersWithChangedLines()
-    {
-        var orderIds = ChangeTracker.Entries<SalesOrderLine>()
-            .Where(l => l.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
-            .Select(l => l.Property(x => x.SalesOrderId).CurrentValue)
-            .ToHashSet();
-        if (orderIds.Count == 0) return;
-
-        foreach (var order in ChangeTracker.Entries<SalesOrder>().Where(o => o.State == EntityState.Unchanged && orderIds.Contains(o.Entity.Id)))
-            order.Property(nameof(AuditableEntity.RecRevDate)).IsModified = true;
-    }
-
-    /// <summary>The same for a price list and its items: a save that only reprices, adds or removes items must still move the list's ROW_VERSION, or its concurrency token would not notice it.</summary>
-    private void TouchPriceListsWithChangedItems()
-    {
-        var listIds = ChangeTracker.Entries<PriceListItem>()
-            .Where(i => i.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
-            .Select(i => i.Property(x => x.PriceListId).CurrentValue)
-            .ToHashSet();
-        if (listIds.Count == 0) return;
-
-        foreach (var list in ChangeTracker.Entries<PriceList>().Where(l => l.State == EntityState.Unchanged && listIds.Contains(l.Entity.Id)))
-            list.Property(nameof(AuditableEntity.RecRevDate)).IsModified = true;
-    }
-
-    /// <summary>
-    /// A role is its row plus its grants. When only grants are added or revoked the role row would stay untouched and keep its ROW_VERSION, so the concurrency token the API hands out
-    /// (ETag) would not notice the edit. Marking the role as revised moves it.
-    /// </summary>
-    private void TouchRolesWithChangedGrants()
-    {
-        var roleIds = ChangeTracker.Entries<RolePermission>()
-            .Where(g => g.State is EntityState.Added or EntityState.Deleted || IsSoftDelete(g))
-            .Select(g => g.Property(x => x.RoleId).CurrentValue)
-            .ToHashSet();
-        if (roleIds.Count == 0) return;
-
-        foreach (var role in ChangeTracker.Entries<Role>().Where(r => r.State == EntityState.Unchanged && roleIds.Contains(r.Entity.Id)))
-            role.Property(nameof(AuditableEntity.RecRevDate)).IsModified = true;
+        foreach (var e in entries)
+            if (e.State == EntityState.Unchanged && e.Entity is Entity root && changed.Contains((e.Metadata.ClrType, root.Id)))
+                e.Property(nameof(AuditableEntity.RecRevDate)).IsModified = true;
     }
 
     private void EnforceAppendOnly()
