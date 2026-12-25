@@ -5011,6 +5011,7 @@
         "tags": [
           "Products"
         ],
+        "summary": "Replaces the fields, barcodes and conversions of a product. `If-Match` is required (428 without, 409 with code `document_changed` when stale, also when only a barcode or a conversion changed since). A taken SKU or barcode is a 409 without a code.",
         "operationId": "Products_update",
         "parameters": [
           {
@@ -8242,7 +8243,8 @@
           "safetyStock",
           "isActive",
           "barcodes",
-          "conversions"
+          "conversions",
+          "concurrencyToken"
         ],
         "type": "object",
         "properties": {
@@ -8294,6 +8296,10 @@
             "items": {
               "$ref": "#/components/schemas/UomConversionDto"
             }
+          },
+          "concurrencyToken": {
+            "type": "string",
+            "description": "Changes whenever the product (a field, a barcode or a conversion) changes; opaque: compare it only for equality. Also sent as the ETag header; send it back as If-Match, which a save requires."
           }
         }
       },

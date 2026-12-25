@@ -4,5 +4,6 @@ namespace Ims.Application.Features.Catalog;
 public interface IProductWriter
 {
     /// <summary>Creates (id null) or updates the product with that public id (<c>NotFoundException</c> when there is none) and returns its integer key.</summary>
-    Task<int> SaveAsync(Guid? id, ProductSaveRequest request, CancellationToken ct);
+    /// <param name="ifMatch">For an update: the token the caller last saw. A stale one is a <c>StaleDocumentException</c>; null means no check.</param>
+    Task<int> SaveAsync(Guid? id, ProductSaveRequest request, string? ifMatch, CancellationToken ct);
 }

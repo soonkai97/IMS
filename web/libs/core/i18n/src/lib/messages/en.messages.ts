@@ -241,6 +241,8 @@ export const EN_MESSAGES = {
   'product.safetyStock': 'Safety stock',
   'product.saved': 'Product {sku} saved.',
   'product.sku': 'SKU',
+  'product.staleSaveBody':
+    'Someone else changed this product. Reload to see the latest version. Your changes were not saved.',
   'product.status': 'Status',
   'products.empty': 'No products yet. Add one or import a file.',
   'products.import': 'Import',

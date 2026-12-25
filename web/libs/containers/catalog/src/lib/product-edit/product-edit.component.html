@@ -5,9 +5,13 @@
 >
   <div actions>
     @if ($canManage() && !$notFound()) {
-      <app-button variant="primary" [loading]="$isSaving()" (clicked)="onSave()">{{
-        'common.save' | t
-      }}</app-button>
+      <app-button
+        variant="primary"
+        [disabled]="$isStale()"
+        [loading]="$isSaving()"
+        (clicked)="onSave()"
+        >{{ 'common.save' | t }}</app-button
+      >
     }
   </div>
 </app-page-header>
@@ -18,6 +22,12 @@
   <app-skeleton [count]="4" />
 } @else {
   <form class="product-edit-page-form" [formGroup]="form" (ngSubmit)="onSave()" novalidate>
+    @if ($isStale()) {
+      <app-banner kind="danger" [heading]="'doc.stale' | t: { docNo: $heading() }">
+        {{ 'product.staleSaveBody' | t }}
+        <app-button bannerActions (clicked)="onReload()">{{ 'doc.reload' | t }}</app-button>
+      </app-banner>
+    }
     <app-form-legend />
     @for (message of $generalErrors(); track message) {
       <app-banner kind="danger">{{ message }}</app-banner>

@@ -1,7 +1,7 @@
 import { HttpContext } from '@angular/common/http';
 import { createServiceFactory, mockProvider, SpectatorService } from '@ngneat/spectator/jest';
 import { firstValueFrom, of } from 'rxjs';
-import { ProductDto, ProductsClient } from '@ims/api';
+import { ProductDto, ProductSaveRequest, ProductsClient } from '@ims/api';
 import { IF_MATCH, isHandledInline } from '@ims/core/http';
 import { HTTP_STATUS } from '@ims/models';
 import { ProductsStore, toProductRef } from './products.store';
@@ -9,7 +9,16 @@ import { ProductsStore, toProductRef } from './products.store';
 const ID = '00000000-0000-4000-8000-000000000009';
 const PRODUCT = { id: ID, sku: 'TEA-1', concurrencyToken: 'AAAA' } as ProductDto;
 const FRESH = { ...PRODUCT, concurrencyToken: 'BBBB' } as ProductDto;
-const BODY = { sku: 'TEA-1', name: 'Tea', baseUomId: 'u', safetyStock: 0, isActive: true };
+const BODY: ProductSaveRequest = {
+  sku: 'TEA-1',
+  name: 'Tea',
+  baseUomId: 'u',
+  safetyStock: 0,
+  isActive: true,
+  categoryId: undefined,
+  barcodes: [],
+  conversions: []
+};
 
 describe('ProductsStore: save', () => {
   let spectator: SpectatorService<ProductsStore>;

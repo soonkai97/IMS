@@ -67,8 +67,13 @@ describe('ProductEditPageComponent: a save the API refuses with 409', () => {
   }
 
   /** Answers the one open call and waits until the store has read the body (a Blob, read in the background). */
-  async function answer(method: string, body: object, status = 200): Promise<string | null> {
-    const call = http.expectOne(request => request.method === method && request.url.endsWith(URL));
+  async function answer(
+    method: string,
+    body: object,
+    status = 200,
+    url = URL
+  ): Promise<string | null> {
+    const call = http.expectOne(request => request.method === method && request.url.endsWith(url));
     call.flush(new Blob([JSON.stringify(body)]), { status, statusText: String(status) });
     const store = spectator.inject(ProductsStore);
     while (store.detail.$isLoading() || store.save.$isRunning()) {
@@ -114,6 +119,24 @@ describe('ProductEditPageComponent: a save the API refuses with 409', () => {
       typedIsKept();
     }
   );
+
+  it('a taken SKU on a new product is told once too', async () => {
+    spectator = createComponent();
+    http = spectator.inject(HttpTestingController);
+    await settle();
+    form().patchValue({ sku: 'TEA-2', name: 'Tea', baseUomId: UNIT });
+
+    spectator.component.onSave();
+    await answer(
+      'POST',
+      { status: 409, detail: 'SKU TEA-2 already exists.' },
+      409,
+      '/api/products'
+    );
+
+    expect(toasts()).toEqual(['SKU TEA-2 already exists.']);
+    expect(form().controls.sku.value).toBe('TEA-2');
+  });
 
   it('a save sends the version the person opened, and the next save the version the last one returned', async () => {
     await openAndType();

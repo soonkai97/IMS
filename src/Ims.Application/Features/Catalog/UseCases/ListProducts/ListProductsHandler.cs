@@ -1,7 +1,8 @@
+using Ims.Application.Features.Documents;
 using Ims.Domain;
 namespace Ims.Application.Features.Catalog;
 
-public sealed class ListProductsHandler(IReadRepository<Product> products, IReadRepository<ProductBarcode> barcodes, IIdMap<Category> categories) : IQueryHandler<ListProductsQuery, PagedResult<ProductDto>>
+public sealed class ListProductsHandler(IReadRepository<Product> products, IReadRepository<ProductBarcode> barcodes, IIdMap<Category> categories, IDocumentVersion version) : IQueryHandler<ListProductsQuery, PagedResult<ProductDto>>
 {
     public async Task<PagedResult<ProductDto>> HandleAsync(ListProductsQuery q, CancellationToken ct)
     {
@@ -10,6 +11,6 @@ public sealed class ListProductsHandler(IReadRepository<Product> products, IRead
         var total = await products.CountAsync(new ProductsFilterSpec(q.Filter, category, search), ct);
         var items = await products.ListAsync(new ProductsPageSpec(q.Filter, category, search), ct);
         var (page, size) = Paging.Normalize(q.Filter.Page, q.Filter.PageSize);
-        return new PagedResult<ProductDto>(items, total, page, size);
+        return new PagedResult<ProductDto>(items.Select(p => p.WithToken(version)).ToList(), total, page, size);
     }
 }
