@@ -29,7 +29,7 @@ public sealed class CreateReceiptFromPurchaseOrderHandler(IReadRepository<Purcha
             var receipt = StockDocument.CreateFromPurchaseOrder(order, current.UserId, clock.UtcNow);
             receipt.AssignNumber(await numbering.NextAsync(DocumentType.Receipt, order.Warehouse, ct));
             receipt.AddLines(open.Select(l => StockDocumentLine.Create(l.Product, DocumentType.Receipt, PurchaseOrderQuantities.RemainingQty(l, received.GetValueOrDefault(l.LineNo)), l.UomId,
-                l.UnitPrice, l.Remark, costFromAverage: false, purchaseOrderLineNo: l.LineNo)));
+                l.UnitPrice.Value, l.Remark, costFromAverage: false, purchaseOrderLineNo: l.LineNo)));
 
             documents.Add(receipt);
             await uow.SaveChangesAsync(ct);

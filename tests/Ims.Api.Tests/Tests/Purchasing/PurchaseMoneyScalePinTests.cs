@@ -82,7 +82,7 @@ public class PurchaseMoneyScalePinTests(ApiFixture fixture) : IAsyncLifetime
         Assert.Equal(AsStored, Raw((await _p.Admin.PurchaseOrders.GetAsync(order.Id)).Body, "unitPrice"));
         Assert.Equal(AsStored, await LineColumnsAsync("UnitPrice", order.No));
         Assert.Equal(AsStored, await LineColumnsAsync("Amount", order.No));
-        Assert.Equal(["37.01"], Raw((await _p.Admin.PurchaseOrders.ListAsync(supplierId: _p.Reference.SupplierId)).ShouldBeOk().Body, "totalAmount"));
+        Assert.Contains("37.01", Raw((await _p.Admin.PurchaseOrders.ListAsync(supplierId: _p.Reference.SupplierId)).ShouldBeOk().Body, "totalAmount")); // other tests may leave orders of the supplier
 
         var saved = await _p.Admin.PurchaseOrders.UpdateAsync(order.Id, Order(products, [3m, 4.5m, 5.25m, 0m]).Build());
         Assert.Equal(["3.00", "4.50", "5.25", "0.00"], Raw(saved.ShouldBeOk().Body, "unitPrice"));

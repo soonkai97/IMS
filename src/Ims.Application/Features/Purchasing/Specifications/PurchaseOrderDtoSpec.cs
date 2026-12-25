@@ -15,7 +15,7 @@ public sealed class PurchaseOrderDtoSpec : Specification<PurchaseOrder, Purchase
             o.SubmittedAt, o.ApprovedAt, o.RejectedAt, o.ClosedAt, o.CloseKind, o.CloseReason,
             o.Lines.Sum(l => l.BaseQty), o.Lines.Sum(l => l.Amount),
             o.Lines.OrderBy(l => l.LineNo).Select(l => new PurchaseOrderLineDto(l.LineNo, l.Product.PublicId, l.Product.Sku, l.Product.Name, l.Qty, l.Uom.PublicId, l.Uom.Code,
-                l.BaseQty, l.UnitPrice, l.Amount, l.Remark)).ToList(),
+                l.BaseQty, l.UnitPrice.Value, l.Amount, l.Remark)).ToList(),
             o.RowVersion, o.Id, o.CreatedBy, o.SubmittedBy, o.ApprovedBy, o.RejectedBy));
     }
 }

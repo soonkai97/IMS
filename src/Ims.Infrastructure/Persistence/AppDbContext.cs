@@ -231,7 +231,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IClock 
         {
             e.Property(x => x.Qty).HasColumnType(SqlTypes.Quantity);
             e.Property(x => x.BaseQty).HasColumnType(SqlTypes.Quantity);
-            e.Property(x => x.UnitPrice).HasColumnType(SqlTypes.Money);
+            e.Property(x => x.UnitPrice).HasConversion<MoneyConverter>().HasColumnType(SqlTypes.Money);
             e.Property(x => x.Amount).HasColumnType(SqlTypes.Money);
             e.Property(x => x.Remark).HasMaxLength(Limits.RemarkMaxLength);
             // Not unique on (order, line number): a save replaces the lines, and the old rows are soft-deleted in the same statement batch that inserts the new ones.
