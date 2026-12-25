@@ -46,6 +46,7 @@ public sealed class PurchaseOrderLine : Entity
         var uom = uomId ?? product.BaseUomId;
         var baseQty = product.ToBaseQuantity(qty, uom);
         if (baseQty > Limits.MaxBaseQuantity) throw new DomainException(Messages.QtyTooLarge);
+        if (baseQty <= 0m) throw new DomainException(Messages.QtyTooSmall); // the column keeps four decimals: a fraction of the smallest step would be stored as 0, a line nobody could ever receive
         var amount = Money.Amount(qty, unitPrice);
         if (amount > Limits.MaxLineAmount) throw new DomainException(Messages.LineAmountTooLarge);
 
