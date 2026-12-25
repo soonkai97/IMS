@@ -56,6 +56,7 @@ export class ProductsStore {
     )
   );
   readonly detail = new QueryLoader<PublicId, ProductDto>(id => this.client.get(id));
+  /** Exclusive: a second tap would send the version the first save just replaced, and warn the person about their own change. */
   readonly save = new ApiCommand<SaveProductArgs, ProductDto>(args => {
     const context = (args.ref ? withIfMatch(args.ref.concurrencyToken) : new HttpContext()).set(
       HANDLED_INLINE,
@@ -66,7 +67,7 @@ export class ProductsStore {
         ? this.client.update(args.ref.id, args.body, context)
         : this.client.create(args.body, context)
     ).pipe(tap(product => this.detail.$data.set(product)));
-  });
+  }, true);
 
   /** Type-ahead for product pickers: active products only. */
   search(term: string): Observable<PagedResultOfProductDto> {

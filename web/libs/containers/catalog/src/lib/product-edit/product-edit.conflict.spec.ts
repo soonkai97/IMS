@@ -168,6 +168,16 @@ describe('ProductEditPageComponent: a save the API refuses with 409', () => {
     typedIsKept();
   });
 
+  it('a double tap on Save sends one save, so nobody is warned about their own', async () => {
+    await openAndType();
+
+    spectator.component.onSave();
+    spectator.component.onSave();
+
+    await answer('PUT', { ...PRODUCT, name: 'Green tea', concurrencyToken: 'BBBB' });
+    expect(text()).not.toContain('changed since you opened it');
+  });
+
   it('nothing is sent while the copy is stale, not even by Enter in a field', async () => {
     await openAndType();
     spectator.component.onSave();
