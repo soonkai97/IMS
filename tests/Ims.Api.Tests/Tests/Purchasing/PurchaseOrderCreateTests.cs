@@ -32,6 +32,18 @@ public class PurchaseOrderCreateTests(ApiFixture fixture) : IAsyncLifetime
 
     private Task<int> CountAsync() => fixture.Database.ScalarAsync<int>("SELECT COUNT(*) FROM PurchaseOrder");
 
+    /// <summary>0.0001 of a unit that holds a tenth of a piece is 0.00001 pieces, which the column would keep as 0: an order line nobody could ever receive. Refused like a sales and a stock line.</summary>
+    [Fact]
+    public async Task A_quantity_that_rounds_to_nothing_in_the_base_unit_is_refused_and_writes_nothing()
+    {
+        var warehouse = await _p.NewWarehouseAsync();
+        var product = await _p.NewProductAsync(b => b.WithConversion(fixture.Reference.CartonUnitId, 0.1m));
+
+        var problem = await RefusedAsync(new PurchaseOrderBuilder(warehouse.Id, fixture.Reference.SupplierId).WithLine(product.Id, 0.0001m, 1m, fixture.Reference.CartonUnitId).Build());
+
+        Assert.Equal(Messages.QtyTooSmall, problem.Detail);
+    }
+
     // ----- acceptance 1 -----
     [Fact]
     public async Task A_caller_with_po_manage_creates_a_draft_with_the_next_number_numbered_lines_converted_quantities_and_rounded_amounts()

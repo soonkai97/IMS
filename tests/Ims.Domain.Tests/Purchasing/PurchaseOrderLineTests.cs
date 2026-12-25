@@ -73,6 +73,15 @@ public class PurchaseOrderLineTests
     }
 
     [Fact]
+    public void A_quantity_that_rounds_to_nothing_in_the_base_unit_is_refused()
+    {
+        var product = NewProduct(cartonFactor: 0.1m);
+
+        Assert.Equal(Messages.QtyTooSmall, Assert.Throws<DomainException>(() => Line(0.0001m, 1m, CartonId, product)).Message); // 0.00001 pieces: nothing could ever be received against it
+        Assert.Equal(0.0001m, Line(0.001m, 1m, CartonId, product).BaseQty); // the smallest step itself is a line
+    }
+
+    [Fact]
     public void An_inactive_product_cannot_be_ordered()
     {
         Assert.Throws<DomainException>(() => Line(1m, 1m, product: NewProduct(active: false)));
