@@ -25,8 +25,12 @@ public class StockDocumentCountStatementPinTests(ApiFixture fixture)
 
         (await admin.GetAsync("/api/documents?pageSize=1&search=" + Uri.EscapeDataString("ddd22 no partner has this name"))).ShouldBeOk();
 
-        Assert.Equal(CountExpected, Assert.Single(log.Containing("COUNT(*)")));
+        Assert.Equal(CountExpected.ReplaceLineEndings("\n"), Assert.Single(log.Containing("COUNT(*)")).ReplaceLineEndings("\n")); // the text the database received, whichever line ending the file has
     }
 
-    private const string CountExpected = "TBD";
+    private const string CountExpected = """
+        SELECT COUNT(*)
+        FROM [StockDocument] AS [s]
+        WHERE [s].[REC_DELETED] = CAST(0 AS bit) AND (LOWER([s].[No]) COLLATE Latin1_General_100_BIN2 LIKE @lowered_contains ESCAPE N'\' OR ([s].[Remark] IS NOT NULL AND LOWER([s].[Remark]) COLLATE Latin1_General_100_BIN2 LIKE @lowered_contains0 ESCAPE N'\'))
+        """;
 }

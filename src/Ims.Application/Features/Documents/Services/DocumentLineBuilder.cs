@@ -47,7 +47,7 @@ public sealed class DocumentLineBuilder(IReadRepository<Product> products, IIdMa
                 if (i.PurchaseOrderLineNo is not null) orderErrors[ErrorKeys.Normalize($"Data.Lines[{index}].PurchaseOrderLineNo")] = [Messages.ReceiptNotLinked];
                 else if (i.SalesOrderLineNo is not null) orderErrors[ErrorKeys.Normalize($"Data.Lines[{index}].SalesOrderLineNo")] = [Messages.DeliveryNotLinked];
                 else if (returnProblem is not null) orderErrors[ErrorKeys.Normalize($"Data.Lines[{index}].ReturnOfLineNo")] = [returnProblem];
-                else lines.Add(StockDocumentLine.CreateReturn(product, type, Quantity.Positive(i.Qty), uomId, i.Remark, i.ReturnOfLineNo!.Value, UnitCost.Of(returnedLine!.UnitCost)));
+                else lines.Add(StockDocumentLine.CreateReturn(product.UsableOnDocuments(), type, Quantity.Positive(i.Qty), uomId, i.Remark, i.ReturnOfLineNo!.Value, UnitCost.FromStored(returnedLine!.UnitCost)));
                 continue;
             }
 
@@ -58,7 +58,7 @@ public sealed class DocumentLineBuilder(IReadRepository<Product> products, IIdMa
                 if (i.ReturnOfLineNo is not null) orderErrors[ErrorKeys.Normalize($"Data.Lines[{index}].ReturnOfLineNo")] = [Messages.ReturnNotLinked];
                 else if (i.PurchaseOrderLineNo is not null) orderErrors[ErrorKeys.Normalize($"Data.Lines[{index}].PurchaseOrderLineNo")] = [Messages.DeliveryNotLinked];
                 else if (soProblem is not null) orderErrors[ErrorKeys.Normalize($"Data.Lines[{index}].SalesOrderLineNo")] = [soProblem];
-                else lines.Add(StockDocumentLine.Create(product, type, Quantity.Positive(i.Qty), uomId, null, i.Remark, costFromAverage: true, salesOrderLineNo: soLine!.LineNo));
+                else lines.Add(StockDocumentLine.Create(product.UsableOnDocuments(), type, Quantity.Positive(i.Qty), uomId, null, i.Remark, costFromAverage: true, salesOrderLineNo: soLine!.LineNo));
                 continue;
             }
 
@@ -72,7 +72,7 @@ public sealed class DocumentLineBuilder(IReadRepository<Product> products, IIdMa
                 else
                 {
                     var price = costIsUsed && i.UnitCost is { } typed ? typed : orderLine!.UnitPrice;
-                    lines.Add(StockDocumentLine.Create(product, type, Quantity.Positive(i.Qty), uomId, EnteredCost(price), i.Remark, costFromAverage: false, purchaseOrderLineNo: orderLine!.LineNo));
+                    lines.Add(StockDocumentLine.Create(product.UsableOnDocuments(), type, Quantity.Positive(i.Qty), uomId, EnteredCost(price), i.Remark, costFromAverage: false, purchaseOrderLineNo: orderLine!.LineNo));
                 }
                 continue;
             }
@@ -80,7 +80,7 @@ public sealed class DocumentLineBuilder(IReadRepository<Product> products, IIdMa
             var key = (product.Id, uomId ?? product.BaseUomId);
             var keptAtAverage = costIsUsed && i.UnitCost is null && atAverage.GetValueOrDefault(key) > 0;
             if (keptAtAverage) atAverage[key]--;
-            lines.Add(StockDocumentLine.Create(product, type, Quantity.Positive(i.Qty), uomId, costIsUsed ? EnteredCost(i.UnitCost) : null, i.Remark, costFromAverage: !costIsUsed || keptAtAverage));
+            lines.Add(StockDocumentLine.Create(product.UsableOnDocuments(), type, Quantity.Positive(i.Qty), uomId, costIsUsed ? EnteredCost(i.UnitCost) : null, i.Remark, costFromAverage: !costIsUsed || keptAtAverage));
         }
         if (orderErrors.Count > 0) throw new ValidationException(orderErrors.First().Value[0], orderErrors);
         return lines;

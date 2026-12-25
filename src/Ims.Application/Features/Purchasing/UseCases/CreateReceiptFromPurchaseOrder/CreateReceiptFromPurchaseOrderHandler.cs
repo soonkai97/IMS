@@ -28,7 +28,7 @@ public sealed class CreateReceiptFromPurchaseOrderHandler(IReadRepository<Purcha
             // The receipt takes the order's price whoever creates it: Warehouse staff never see it (the response hides it), but the stock is valued at it (plan D6).
             var receipt = StockDocument.CreateFromPurchaseOrder(order, current.UserId, clock.UtcNow);
             receipt.AssignNumber(await numbering.NextAsync(DocumentType.Receipt, order.Warehouse, ct));
-            receipt.AddLines(open.Select(l => StockDocumentLine.Create(l.Product, DocumentType.Receipt, Quantity.Positive(PurchaseOrderQuantities.RemainingQty(l, received.GetValueOrDefault(l.LineNo))), l.UomId,
+            receipt.AddLines(open.Select(l => StockDocumentLine.Create(l.Product.UsableOnDocuments(), DocumentType.Receipt, Quantity.Positive(PurchaseOrderQuantities.RemainingQty(l, received.GetValueOrDefault(l.LineNo))), l.UomId,
                 Money.Exact(l.UnitPrice, Messages.CostTooPrecise), l.Remark, costFromAverage: false, purchaseOrderLineNo: l.LineNo)));
 
             documents.Add(receipt);

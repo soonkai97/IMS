@@ -13,5 +13,8 @@ public sealed class DocumentSequence : AuditableEntity
     public static DocumentSequence Start(string prefix, int yearMonth, int warehouseId) =>
         new() { Prefix = prefix, YearMonth = yearMonth, WarehouseId = warehouseId };
 
+    /// <summary>The number <see cref="Next"/> will give, without taking it: a caller that may still refuse the number (it builds it first) leaves the sequence as it was.</summary>
+    public int Peek() => LastNumber + 1;
+
     public int Next() => ++LastNumber;
 }

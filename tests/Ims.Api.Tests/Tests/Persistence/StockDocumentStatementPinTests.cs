@@ -11,7 +11,9 @@ namespace Ims.Api.Tests.Tests.Persistence;
 /// <summary>
 /// DDD-22: <c>StockDocument.No</c> stays a <c>string</c> because SQL searches it (<c>EfDocumentTextMatcher</c> lower-cases it, collates it and asks <c>LIKE</c>), and the lines are summed and projected by the document
 /// specifications. The statements of those sites are pinned here, on <c>main</c> first, so a later slice that puts a value object on one of those columns cannot change them unseen. No database is opened: the
-/// statement is only built.
+/// statement is only built. NARROW BY DESIGN: the search match is a hand copy of the shape <c>EfDocumentTextMatcher</c> builds for a short partner list (the real matcher reads the partners from the database), and the "count"
+/// pin is the CRITERIA of the count (the spec evaluated as a query), not the <c>COUNT(*)</c> wrapper; the real <c>COUNT(*)</c> statement, sent by the real handler and the real matcher, is pinned by
+/// <see cref="StockDocumentCountStatementPinTests"/>.
 /// </summary>
 public class StockDocumentStatementPinTests
 {
@@ -38,7 +40,7 @@ public class StockDocumentStatementPinTests
     }
 
     [Fact]
-    public void The_statement_that_counts_the_documents_of_a_text_search_is_pinned()
+    public void The_criteria_of_the_count_of_the_documents_of_a_text_search_are_pinned()
     {
         using var db = Db();
         var search = new DocumentSearch("0100", Matches("0100", [3, 4]));
