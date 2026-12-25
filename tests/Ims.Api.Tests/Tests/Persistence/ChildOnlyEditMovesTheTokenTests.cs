@@ -36,6 +36,9 @@ public class ChildOnlyEditMovesTheTokenTests(ApiFixture fixture) : IAsyncLifetim
         { RootKind.Role, ChildEdit.Add, "Role role.permissions-changed, RolePermission created" },
         { RootKind.Role, ChildEdit.Change, "Role role.permissions-changed, RolePermission created, RolePermission deleted" },
         { RootKind.Role, ChildEdit.Remove, "Role role.permissions-changed, RolePermission deleted" },
+        { RootKind.Product, ChildEdit.Add, "ProductBarcode created" },
+        { RootKind.Product, ChildEdit.Change, "ProductBarcode created, ProductBarcode deleted" },
+        { RootKind.Product, ChildEdit.Remove, "ProductBarcode deleted" },
     };
 
     private Task<int> AdminIdAsync() => fixture.Database.ScalarAsync<int>("SELECT Id FROM [User] WHERE Username = @u", ("@u", TestUsers.UsernameOf(Roles.Admin)));
@@ -76,7 +79,7 @@ public class ChildOnlyEditMovesTheTokenTests(ApiFixture fixture) : IAsyncLifetim
     }
 
     /// <summary>
-    /// The children sent again as they are. A price list keeps its rows and a role its grants, so nothing is saved. An order or a document replaces its lines with new rows whatever is sent, so the
+    /// The children sent again as they are. A price list keeps its rows, a role its grants and a product its barcodes, so nothing is saved. An order or a document replaces its lines with new rows whatever is sent, so the
     /// save is a change and its token moves.
     /// </summary>
     [Theory]
@@ -85,6 +88,7 @@ public class ChildOnlyEditMovesTheTokenTests(ApiFixture fixture) : IAsyncLifetim
     [InlineData(RootKind.SalesOrder, true)]
     [InlineData(RootKind.PriceList, false)]
     [InlineData(RootKind.Role, false)]
+    [InlineData(RootKind.Product, false)]
     public async Task Sending_the_same_children_again_moves_the_token_only_where_the_rows_are_replaced(RootKind kind, bool moves)
     {
         var (id, token) = await _roots.NewAsync(kind);

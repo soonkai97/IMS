@@ -9,6 +9,7 @@ namespace Ims.Api.Tests.Tests.Persistence;
 /// <summary>
 /// DDD-19: <c>UomConversion.Factor</c> becomes a <c>ConversionFactor</c> behind a value converter. The product read (<see cref="ProductDtoSpec"/>) projects the factor inside a nested collection, so the
 /// statement EF sends is pinned here, on <c>main</c> first: it must stay the same text with the converter (the SQL does not change, only the client reads a value object and takes its member).
+/// The concurrency token added one column to it, <c>ROW_VERSION</c>, and nothing else.
 /// No database is opened: the statement is only built.
 /// </summary>
 public class ProductReadStatementPinTests
@@ -16,7 +17,7 @@ public class ProductReadStatementPinTests
     private static readonly string Expected = """
         DECLARE @p uniqueIdentifier;
 
-        SELECT [p].[PublicId], [p].[Sku], [p].[Name], [c0].[PublicId], [c0].[Name], [u0].[PublicId], [u0].[Code], [p].[SafetyStock], [p].[IsActive], [p].[Id], [c0].[Id], [u0].[Id], [p1].[Barcode], [p1].[Id], [s].[PublicId], [s].[PublicId0], [s].[Factor], [s].[Id], [s].[Id0], [s].[Id1]
+        SELECT [p].[PublicId], [p].[Sku], [p].[Name], [c0].[PublicId], [c0].[Name], [u0].[PublicId], [u0].[Code], [p].[SafetyStock], [p].[IsActive], [p].[Id], [c0].[Id], [u0].[Id], [p1].[Barcode], [p1].[Id], [s].[PublicId], [s].[PublicId0], [s].[Factor], [s].[Id], [s].[Id0], [s].[Id1], [p].[ROW_VERSION]
         FROM [Product] AS [p]
         LEFT JOIN (
             SELECT [c].[Id], [c].[Name], [c].[PublicId]

@@ -22,7 +22,15 @@ const PRODUCT = {
   safetyStock: 5,
   isActive: true,
   barcodes: ['9501234'],
-  conversions: []
+  conversions: [],
+  concurrencyToken: 'AAAA'
+};
+
+const STALE = {
+  status: 409,
+  title: 'Conflict',
+  code: 'document_changed',
+  detail: 'TEA-1 was changed by someone else since you opened it.'
 };
 
 /** The page with the real store and the real interceptors: what a refused save shows, and what happens to the typed input. */
@@ -59,15 +67,15 @@ describe('ProductEditPageComponent: a save the API refuses with 409', () => {
   }
 
   /** Answers the one open call and waits until the store has read the body (a Blob, read in the background). */
-  async function answer(method: string, body: object, status = 200): Promise<void> {
-    http
-      .expectOne(request => request.method === method && request.url.endsWith(URL))
-      .flush(new Blob([JSON.stringify(body)]), { status, statusText: String(status) });
+  async function answer(method: string, body: object, status = 200): Promise<string | null> {
+    const call = http.expectOne(request => request.method === method && request.url.endsWith(URL));
+    call.flush(new Blob([JSON.stringify(body)]), { status, statusText: String(status) });
     const store = spectator.inject(ProductsStore);
     while (store.detail.$isLoading() || store.save.$isRunning()) {
       await new Promise(resolve => setTimeout(resolve));
     }
     await settle();
+    return call.request.headers.get('If-Match');
   }
 
   async function openAndType(): Promise<void> {
@@ -79,6 +87,11 @@ describe('ProductEditPageComponent: a save the API refuses with 409', () => {
     form().controls.barcodes.setValue(['9501234', '777']);
     form().markAsDirty();
   }
+
+  const button = (label: string) =>
+    [...spectator.element.querySelectorAll('button')].find(
+      item => item.textContent?.trim() === label
+    );
 
   const typedIsKept = () => {
     expect(form().controls.name.value).toBe('Green tea');
@@ -101,4 +114,88 @@ describe('ProductEditPageComponent: a save the API refuses with 409', () => {
       typedIsKept();
     }
   );
+
+  it('a save sends the version the person opened, and the next save the version the last one returned', async () => {
+    await openAndType();
+
+    spectator.component.onSave();
+    expect(await answer('PUT', { ...PRODUCT, name: 'Green tea', concurrencyToken: 'BBBB' })).toBe(
+      '"AAAA"'
+    );
+    form().controls.name.setValue('Black tea');
+    spectator.component.onSave();
+
+    expect(await answer('PUT', { ...PRODUCT, name: 'Black tea' })).toBe('"BBBB"');
+  });
+
+  it('a stale copy shows who is out of date and a Reload button, once, and keeps what was typed', async () => {
+    await openAndType();
+
+    spectator.component.onSave();
+    await answer('PUT', STALE, 409);
+
+    const banner = spectator.query('app-banner[role="alert"]');
+    expect(banner?.textContent).toContain('TEA-1 changed since you opened it');
+    expect(banner?.textContent).toContain(
+      'Someone else changed this product. Reload to see the latest version. Your changes were not saved.'
+    );
+    expect(spectator.queryAll('app-banner').length).toBe(1);
+    expect(toasts()).toEqual([]);
+    expect(button('Save')?.disabled).toBe(true);
+    typedIsKept();
+  });
+
+  it('nothing is sent while the copy is stale, not even by Enter in a field', async () => {
+    await openAndType();
+    spectator.component.onSave();
+    await answer('PUT', STALE, 409);
+
+    spectator.component.onSave();
+    await settle();
+
+    http.expectNone(request => request.method === 'PUT');
+    typedIsKept();
+  });
+
+  it('Reload brings the version of the other person, and the next save goes from there', async () => {
+    await openAndType();
+    spectator.component.onSave();
+    await answer('PUT', STALE, 409);
+
+    button('Reload')?.click();
+    await settle();
+    await answer('GET', { ...PRODUCT, name: 'Oolong', concurrencyToken: 'CCCC' });
+
+    expect(form().controls.name.value).toBe('Oolong');
+    expect(form().controls.barcodes.value).toEqual(['9501234']);
+    expect(spectator.component.hasUnsavedChanges()).toBe(false);
+    expect(text()).not.toContain('changed since you opened it');
+    spectator.component.onSave();
+    expect(await answer('PUT', PRODUCT)).toBe('"CCCC"');
+  });
+
+  it('a Reload that fails leaves the typed input where it was', async () => {
+    await openAndType();
+    spectator.component.onSave();
+    await answer('PUT', STALE, 409);
+
+    button('Reload')?.click();
+    await settle();
+    await answer('GET', { status: 500, detail: 'Something went wrong.' }, 500);
+
+    typedIsKept();
+  });
+
+  it('a product that could not be loaded is not saved: there is no version to save from', async () => {
+    spectator = createComponent({ props: { id: ID } as never });
+    http = spectator.inject(HttpTestingController);
+    await settle();
+    await answer('GET', { status: 500, detail: 'Something went wrong.' }, 500);
+    form().patchValue({ sku: 'TEA-1', name: 'Tea', baseUomId: UNIT });
+
+    spectator.component.onSave();
+    await settle();
+
+    http.expectNone(request => request.method === 'PUT');
+  });
 });
