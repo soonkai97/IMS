@@ -224,6 +224,7 @@ export const ZH_MESSAGES: Messages = {
   'product.safetyStock': '安全库存',
   'product.saved': '商品 {sku} 已保存。',
   'product.sku': 'SKU',
+  'product.staleSaveBody': '其他人已修改此商品。请重新加载以查看最新版本。您的修改未保存。',
   'product.status': '状态',
   'products.empty': '还没有商品。请添加或导入文件。',
   'products.import': '导入',

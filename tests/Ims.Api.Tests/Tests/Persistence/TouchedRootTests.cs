@@ -50,6 +50,7 @@ public class TouchedRootTests(ApiFixture fixture) : IAsyncLifetime
         RootKind.PurchaseOrder => await db.Set<PurchaseOrder>().Include(o => o.Lines).SingleAsync(o => o.PublicId == id),
         RootKind.SalesOrder => await db.Set<SalesOrder>().Include(o => o.Lines).SingleAsync(o => o.PublicId == id),
         RootKind.PriceList => await db.Set<PriceList>().Include(l => l.Items).SingleAsync(l => l.PublicId == id),
+        RootKind.Product => await db.Set<Product>().Include(p => p.Barcodes).SingleAsync(p => p.PublicId == id),
         _ => await db.Set<Role>().Include(r => r.Grants).SingleAsync(r => r.PublicId == id)
     };
 
@@ -59,6 +60,7 @@ public class TouchedRootTests(ApiFixture fixture) : IAsyncLifetime
         PurchaseOrder o => [.. o.Lines],
         SalesOrder o => [.. o.Lines],
         PriceList l => [.. l.Items],
+        Product p => [.. p.Barcodes],
         _ => [.. ((Role)root).Grants]
     };
 
@@ -75,6 +77,7 @@ public class TouchedRootTests(ApiFixture fixture) : IAsyncLifetime
             case PurchaseOrder o: o.ReplaceLines([.. o.Lines, PurchaseOrderLine.Create(product, 3m, null, 1m, null)]); break;
             case SalesOrder o: o.ReplaceLines([.. o.Lines, SalesOrderLine.Create(product, 3m, null, 1m, null)]); break;
             case PriceList l: l.ReplaceItems([.. l.Items, PriceListItem.Create(product, null, 3m)]); break;
+            case Product p: p.SetBarcodes([.. p.Barcodes.Select(b => b.Barcode), Unique.Barcode()]); break;
             case Role r: r.SetPermissions([.. r.Grants.Select(g => g.PermissionCode), Permissions.ReportsRead]); break;
         }
     }
@@ -86,6 +89,7 @@ public class TouchedRootTests(ApiFixture fixture) : IAsyncLifetime
             case ChildEdit.Add: await AddChildAsync(db, root); break;
             case ChildEdit.Remove: db.Remove(ChildrenOf(root)[0]); break;
             case ChildEdit.Change when root is PriceList l: l.ReplaceItems([PriceListItem.Create(await FirstProductAsync(db), null, 99m), .. l.Items.Skip(1)]); break;
+            case ChildEdit.Change when root is Product: FirstChild(db, root).Property(nameof(ProductBarcode.Barcode)).CurrentValue = Unique.Barcode(); break;
             default: FirstChild(db, root).Property("Remark").CurrentValue = "changed in place"; break;
         }
     }
@@ -107,7 +111,7 @@ public class TouchedRootTests(ApiFixture fixture) : IAsyncLifetime
         [.. _sql.Texts.SelectMany(t => Regex.Matches(t, $@"UPDATE \[{kind}\] SET (?<set>.*?)\s+(OUTPUT|WHERE)", RegexOptions.Singleline)).Select(m => Regex.Replace(m.Groups["set"].Value, @"@p\d+", "@p"))];
 
     private Task<int> RootAuditRowsAsync() =>
-        fixture.Database.ScalarAsync<int>("SELECT COUNT(*) FROM AuditLogs WHERE EntityType IN (N'StockDocument', N'PurchaseOrder', N'SalesOrder', N'PriceList', N'Role')");
+        fixture.Database.ScalarAsync<int>("SELECT COUNT(*) FROM AuditLogs WHERE EntityType IN (N'StockDocument', N'PurchaseOrder', N'SalesOrder', N'PriceList', N'Role', N'Product')");
 
     [Theory]
     [MemberData(nameof(Edits))]
@@ -160,7 +164,7 @@ public class TouchedRootTests(ApiFixture fixture) : IAsyncLifetime
     {
         var (id, _) = await _roots.NewAsync(kind);
         var before = await RowVersionAsync(kind, id);
-        var column = kind switch { RootKind.PriceList => "Name", RootKind.Role => "Description", _ => "Remark" };
+        var column = kind switch { RootKind.PriceList or RootKind.Product => "Name", RootKind.Role => "Description", _ => "Remark" };
 
         await using (var db = Db())
         {
@@ -226,6 +230,8 @@ public class TouchedRootTests(ApiFixture fixture) : IAsyncLifetime
     [InlineData(typeof(PurchaseOrder), typeof(PurchaseOrderLine), nameof(PurchaseOrderLine.PurchaseOrderId))]
     [InlineData(typeof(SalesOrder), typeof(SalesOrderLine), nameof(SalesOrderLine.SalesOrderId))]
     [InlineData(typeof(PriceList), typeof(PriceListItem), nameof(PriceListItem.PriceListId))]
+    [InlineData(typeof(Product), typeof(ProductBarcode), nameof(ProductBarcode.ProductId))]
+    [InlineData(typeof(Product), typeof(UomConversion), nameof(UomConversion.ProductId))]
     public async Task Only_the_root_of_the_childs_own_kind_is_touched_when_keys_are_equal(Type rootType, Type childType, string foreignKey)
     {
         await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlServer("Server=.;Database=NeverOpened").AddInterceptors(new StopBeforeSending()).Options, new FrozenClock(SaveTime));

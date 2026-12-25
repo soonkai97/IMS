@@ -1,4 +1,5 @@
 using Ardalis.Specification;
+using Ims.Application.Features.Documents;
 using Ims.Domain;
 namespace Ims.Application.Features.Catalog;
 
@@ -7,14 +8,15 @@ namespace Ims.Application.Features.Catalog;
 /// then lets the <see cref="Product"/> aggregate apply and guard the change.
 /// </summary>
 public sealed class ProductWriter(IRepository<Product> products, IReadRepository<Uom> uoms, IReadRepository<Category> categories,
-    IReadRepository<ProductBarcode> barcodes, IReadRepository<StockLedgerEntry> ledger, IProductConversionUsage conversionUsage, IIdMap<Uom> uomIds, IUnitOfWork uow) : IProductWriter, IAppService
+    IReadRepository<ProductBarcode> barcodes, IReadRepository<StockLedgerEntry> ledger, IProductConversionUsage conversionUsage, IIdMap<Uom> uomIds, IDocumentVersion version, IUnitOfWork uow) : IProductWriter, IAppService
 {
-    public async Task<int> SaveAsync(Guid? id, ProductSaveRequest r, CancellationToken ct)
+    public async Task<int> SaveAsync(Guid? id, ProductSaveRequest r, string? ifMatch, CancellationToken ct)
     {
         var sku = r.Sku.Trim();
         var existing = id is { } publicId
             ? await products.FirstOrDefaultAsync(new ProductForEditSpec(publicId), ct) ?? throw new NotFoundException(Messages.ProductNotFound)
             : null;
+        if (existing is not null) version.EnsureCurrent(existing.PublicId, existing.Sku, existing, ifMatch);
         var exceptId = existing?.Id ?? 0;
         var baseUom = await uoms.FirstOrDefaultAsync(new ByPublicIdSpec<Uom>(r.BaseUomId), ct) ?? throw new ValidationException(Messages.BaseUomMissing);
         Category? category = null;

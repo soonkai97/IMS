@@ -57,6 +57,9 @@ public sealed class RootsWithChildren
             case RootKind.PriceList:
                 var list = (await _s.Admin.PriceLists.CreateAsync(Prices(two))).Data<PriceListDto>();
                 return (list.Id, list.ConcurrencyToken);
+            case RootKind.Product:
+                var product = await _s.Admin.Products.CreateAsync(Barcodes(two));
+                return (product.Data<ProductDto>().Id, product.Header("ETag")?.Trim('"') ?? "none");
             default:
                 var role = (await _s.Admin.CreateAsync(_name, StartingGrants)).Data<RoleDto>();
                 return (role.Id, role.ConcurrencyToken);
@@ -101,6 +104,7 @@ public sealed class RootsWithChildren
         RootKind.PurchaseOrder => await _s.Admin.PurchaseOrders.GetAsync(id),
         RootKind.SalesOrder => await _s.Admin.SalesOrders.GetAsync(id),
         RootKind.PriceList => await _s.Admin.PriceLists.GetAsync(id),
+        RootKind.Product => await _s.Admin.Products.GetAsync(id),
         _ => await _s.Admin.GetAsync($"/api/roles/{id}")
     };
 
@@ -110,6 +114,7 @@ public sealed class RootsWithChildren
         RootKind.PurchaseOrder => _s.Admin.PurchaseOrders.UpdateAsync(id, Purchase(children), token),
         RootKind.SalesOrder => _s.Admin.SalesOrders.UpdateAsync(id, Sale(children), token),
         RootKind.PriceList => _s.Admin.PriceLists.UpdateAsync(id, Prices(children), token),
+        RootKind.Product => _s.Admin.Products.UpdateAsync(id, Barcodes(children), token),
         _ => _s.Admin.SendAsync(HttpMethod.Put, $"/api/roles/{id}/permissions", new RolePermissionsRequest(grants), r => r.Headers.TryAddWithoutValidation("If-Match", $"\"{token}\""))
     };
 
@@ -124,4 +129,8 @@ public sealed class RootsWithChildren
 
     private PriceListSaveRequest Prices((int Product, decimal Figure)[] items) =>
         items.Aggregate(_s.List(_name), (b, i) => b.WithItem(Products[i.Product].Id, i.Figure)).Build();
+
+    /// <summary>A product whose children are its barcodes; another figure is another code.</summary>
+    private ProductSaveRequest Barcodes((int Child, decimal Figure)[] codes) =>
+        new ProductBuilder(_s.Reference).WithSku(_name).WithName(_name).WithBarcodes(codes.Select(c => $"{_name}-{c.Child}-{c.Figure}").ToArray()).Build();
 }

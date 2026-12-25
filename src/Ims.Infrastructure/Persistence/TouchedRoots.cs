@@ -18,6 +18,8 @@ public static class TouchedRoots
         new(typeof(PurchaseOrder), typeof(PurchaseOrderLine), nameof(PurchaseOrderLine.PurchaseOrderId), AnyChange),
         new(typeof(SalesOrder), typeof(SalesOrderLine), nameof(SalesOrderLine.SalesOrderId), AnyChange),
         new(typeof(PriceList), typeof(PriceListItem), nameof(PriceListItem.PriceListId), AnyChange),
+        new(typeof(Product), typeof(ProductBarcode), nameof(ProductBarcode.ProductId), AnyChange),
+        new(typeof(Product), typeof(UomConversion), nameof(UomConversion.ProductId), AnyChange),
         new(typeof(Role), typeof(RolePermission), nameof(RolePermission.RoleId), AddedOrRemoved), // a grant is given or revoked, never edited: an update of its row is not a change of the role
     ];
 

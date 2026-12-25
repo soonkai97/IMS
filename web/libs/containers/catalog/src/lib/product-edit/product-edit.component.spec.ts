@@ -23,7 +23,8 @@ const PRODUCT: ProductDto = {
   safetyStock: 5,
   isActive: true,
   barcodes: ['9501234'],
-  conversions: []
+  conversions: [],
+  concurrencyToken: 'AAAA'
 };
 
 describe('ProductEditPageComponent follows the URL (EA-20)', () => {

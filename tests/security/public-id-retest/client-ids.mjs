@@ -91,7 +91,7 @@ if (r.data) {
 // updates: id in body of PUT /products and /users must not re-key anything
 {
   const p = (await raw('GET', `/api/products/${I.p1}`, { token: admin })).data;
-  const put = await raw('PUT', `/api/products/${I.p1}`, { token: admin, body: { ...evil({}), sku: p.sku, name: p.name, categoryId: p.categoryId, baseUomId: p.baseUomId, safetyStock: p.safetyStock, isActive: true, barcodes: p.barcodes, conversions: p.conversions } });
+  const put = await raw('PUT', `/api/products/${I.p1}`, { token: admin, headers: { 'If-Match': `"${p.concurrencyToken}"` }, body: { ...evil({}), sku: p.sku, name: p.name, categoryId: p.categoryId, baseUomId: p.baseUomId, safetyStock: p.safetyStock, isActive: true, barcodes: p.barcodes, conversions: p.conversions } });
   const after = (await raw('GET', `/api/products/${I.p1}`, { token: admin })).data;
   check('PUT product: id unchanged, sku unchanged', after.id === I.p1 && after.sku === p.sku, `PUT ${put.status}`);
 }

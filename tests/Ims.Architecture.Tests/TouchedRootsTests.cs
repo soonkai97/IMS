@@ -16,8 +16,6 @@ public class TouchedRootsTests
     private static readonly Dictionary<string, string> NotTouched = new()
     {
         ["User > UserWarehouse"] = "a user hands out no token: a save takes the roles lock and replaces the whole user",
-        ["Product > ProductBarcode"] = "a product hands out no token, so no client can hold a stale one",
-        ["Product > UomConversion"] = "a product hands out no token, so no client can hold a stale one",
     };
 
     private static IModel Model { get; } = BuildModel();
@@ -61,7 +59,7 @@ public class TouchedRootsTests
     public void ARootThatIsNotTouched_HandsOutNoToken()
     {
         var contracts = Layers.TypesOf(Layers.Application).Where(t => t.GetProperty("ConcurrencyToken") is not null).Select(t => t.Name).ToHashSet(StringComparer.Ordinal);
-        Assert.Contains("RoleDto", contracts); // the rule is not vacuous
+        Assert.Contains("ProductDto", contracts); // the rule is not vacuous
 
         var offenders = NotTouched.Keys.Where(pair => contracts.Contains(pair.Split(" > ")[0] + "Dto"));
 

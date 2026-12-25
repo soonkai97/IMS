@@ -106,7 +106,7 @@ const sub = async (doc) => { const s = await docAct(T.staff, doc.id, 'submit'); 
 {
   const po = await approvedPo(F, T, { lines: [line(F, { productId: F.P.box, uomId: F.box, qty: 2, unitPrice: 100 })] });
   const prod = (await call('GET', `/api/products?pageSize=1&search=SEC-${F.sfx}-BOX`, T.admin)).json.items[0];
-  const put = (conv) => call('PUT', `/api/products/${prod.id}`, T.admin, { sku: prod.sku, name: prod.name, categoryId: prod.categoryId, baseUomId: prod.baseUomId, safetyStock: prod.safetyStock, isActive: true, barcodes: prod.barcodes, conversions: conv });
+  const put = async (conv) => call('PUT', `/api/products/${prod.id}`, T.admin, { sku: prod.sku, name: prod.name, categoryId: prod.categoryId, baseUomId: prod.baseUomId, safetyStock: prod.safetyStock, isActive: true, barcodes: prod.barcodes, conversions: conv }, { 'If-Match': etag(await call('GET', `/api/products/${prod.id}`, T.admin)) });
   const bad = await put([{ fromUomId: F.box, toUomId: F.pcs, factor: 10 }]); expect(6, 'changing the BOX factor while the product is on an open order -> 400', bad, 400);
   check(6, 'the refusal names the unit and not the order', !JSON.stringify(bad.json).includes(po.no), String(bad.json?.detail ?? '').slice(0, 120));
   expect(6, 'removing the conversion -> 400', await put([]), 400);

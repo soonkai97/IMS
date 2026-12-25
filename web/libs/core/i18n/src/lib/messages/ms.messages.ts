@@ -236,6 +236,8 @@ export const MS_MESSAGES: Messages = {
   'product.safetyStock': 'Stok keselamatan',
   'product.saved': 'Produk {sku} disimpan.',
   'product.sku': 'SKU',
+  'product.staleSaveBody':
+    'Orang lain telah mengubah produk ini. Muat semula untuk melihat versi terkini. Perubahan anda tidak disimpan.',
   'product.status': 'Status',
   'products.empty': 'Belum ada produk. Tambah satu atau import fail.',
   'products.import': 'Import',

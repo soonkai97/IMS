@@ -296,7 +296,7 @@ public partial class OpenApiDocumentTests(ApiFixture fixture)
             "returnedById", "returnedBy", "returnedByName", "returnedAt", "concurrencyToken"];
         Assert.All(documentFields, f => Assert.True(schemas.GetProperty("DocumentDto").GetProperty("properties").TryGetProperty(f, out _), $"DocumentDto.{f}"));
         Assert.False(schemas.GetProperty("DocumentDto").GetProperty("properties").TryGetProperty("rowVersion", out _), "the raw row version is not part of the contract");
-        foreach (var schemaName in new[] { "DocumentDto", "DocumentListItem" })
+        foreach (var schemaName in new[] { "DocumentDto", "DocumentListItem", "ProductDto" })
         {
             var schema = schemas.GetProperty(schemaName);
             Assert.Equal("string", schema.GetProperty("properties").GetProperty("concurrencyToken").GetProperty("type").GetString()); // never null

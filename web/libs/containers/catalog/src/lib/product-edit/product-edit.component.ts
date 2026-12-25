@@ -22,8 +22,14 @@ import { PermissionService } from '@ims/core/identity';
 import { HasUnsavedChanges } from '@ims/core/navigation';
 import { ToastService } from '@ims/core/notification';
 import { I18nService } from '@ims/core/i18n';
-import { CatalogStore, ProductsStore } from '@ims/features/catalog';
-import { MAX_PRODUCT_NAME_LENGTH, NO_PUBLIC_ID, PERMISSION, PublicId } from '@ims/models';
+import { CatalogStore, ProductsStore, toProductRef } from '@ims/features/catalog';
+import {
+  API_ERROR_KIND,
+  MAX_PRODUCT_NAME_LENGTH,
+  NO_PUBLIC_ID,
+  PERMISSION,
+  PublicId
+} from '@ims/models';
 import {
   SelectOption,
   UiBannerComponent,
@@ -39,7 +45,12 @@ import {
   UiSelectComponent,
   UiSkeletonComponent
 } from '@ims/ui';
-import { applyFieldErrors, focusFirstInvalid, normalizePublicId } from '@ims/utils';
+import {
+  applyFieldErrors,
+  focusFirstInvalid,
+  isStaleOrderError,
+  normalizePublicId
+} from '@ims/utils';
 
 type ConversionGroup = FormGroup<{
   fromUomId: FormControl<PublicId | null>;
@@ -113,6 +124,13 @@ export class ProductEditPageComponent implements OnInit, HasUnsavedChanges {
   /** An old bookmark (`/products/123`): no product, no request, and nothing to save. */
   $notFound = computed(() => !this.$isNew() && this.$productId() === undefined);
   $canManage = computed(() => this.permissions.has(PERMISSION.MasterDataManage));
+  /** The product as the person opened it: the form is filled from it and a save goes back to its version. */
+  private readonly $product = computed(() => {
+    const product = this.store.detail.$data();
+    return product && product.id === this.$productId() ? product : undefined;
+  });
+  /** Someone else changed the product since it was opened: the typed input stays, and only Reload leads on. */
+  $isStale = computed(() => isStaleOrderError(this.store.save.$operation().error));
   $isLoading = this.store.detail.$isLoading;
   $isSaving = this.store.save.$isRunning;
   $unitOptions = computed<readonly SelectOption[]>(() =>
@@ -159,16 +177,21 @@ export class ProductEditPageComponent implements OnInit, HasUnsavedChanges {
   });
 
   private readonly populateForm = effect(() => {
-    const product = this.store.detail.$data();
-    if (product && product.id === this.$productId()) {
+    const product = this.$product();
+    if (product) {
       this.patch(product);
     }
   });
 
   private readonly showServerErrors = effect(() => {
     const error = this.store.save.$operation().error;
-    if (error) {
-      applyFieldErrors(this.form, error);
+    if (!error) {
+      return;
+    }
+    applyFieldErrors(this.form, error);
+    if (error.kind === API_ERROR_KIND.Conflict && !isStaleOrderError(error)) {
+      // A taken SKU or barcode: the sentence of the API.
+      this.toast.error(error.message || error.detail);
     }
   });
 
@@ -209,7 +232,16 @@ export class ProductEditPageComponent implements OnInit, HasUnsavedChanges {
     this.form.controls.conversions.markAsDirty();
   }
 
+  /** Drops what was typed, on the person's own word, for the version the other person saved. */
+  onReload(): void {
+    this.store.save.reset();
+    this.store.detail.reload();
+  }
+
   onSave(): void {
+    if (this.$isStale()) {
+      return;
+    }
     this.form.markAllAsTouched();
     if (this.form.invalid) {
       // The focus goes to the first field to fix, not to stay on Save (WCAG 3.3.1).
@@ -217,11 +249,14 @@ export class ProductEditPageComponent implements OnInit, HasUnsavedChanges {
         injector: this.injector
       });
     }
-    if (this.form.invalid || !this.$canManage() || this.$notFound()) {
+    const product = this.$product();
+    // An existing product that did not load has no version to save from.
+    const isMissing = !this.$isNew() && product === undefined;
+    if (this.form.invalid || !this.$canManage() || isMissing) {
       return;
     }
     this.store.save
-      .run({ id: this.$productId(), body: this.toRequest() })
+      .run({ ref: product && toProductRef(product), body: this.toRequest() })
       .pipe(
         tap(product => {
           this.form.markAsPristine();
