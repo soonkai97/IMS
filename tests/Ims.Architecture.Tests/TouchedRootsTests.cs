@@ -16,8 +16,8 @@ public class TouchedRootsTests
     private static readonly Dictionary<string, string> NotTouched = new()
     {
         ["User > UserWarehouse"] = "a user hands out no token: a save takes the roles lock and replaces the whole user",
-        ["Product > ProductBarcode"] = "a product hands out no token: a save replaces the whole product and the last one wins",
-        ["Product > UomConversion"] = "a product hands out no token: a save replaces the whole product and the last one wins",
+        ["Product > ProductBarcode"] = "a product hands out no token, so no client can hold a stale one",
+        ["Product > UomConversion"] = "a product hands out no token, so no client can hold a stale one",
     };
 
     private static IModel Model { get; } = BuildModel();

@@ -19,7 +19,7 @@ Evidence: `tests/Ims.Api.Tests/Tests/Persistence/ValueObjectMappingSpikeTests.cs
 | `PriceListItemPricesSpec` (price lookup) | `Where(PriceListId, ProductId in ...)`, `Select(new PriceListItemPrice(ProductId, UomId, ListPrice))`, reads the unique index alone (it includes the price) |
 | `PriceListWithItemsSpec`, `PriceListReader` | loads the list with its items (Include) and copies `i.ListPrice` into `PriceListItemDto` |
 | `PriceList.ReplaceItems` | compares prices in memory (`kept.ListPrice != item.ListPrice`) and reprices a kept item |
-| `AppDbContext` | `HasColumnType(SqlTypes.Money)`, the unique index with `IncludeProperties`, the check constraint, `TouchPriceListsWithChangedItems` (keyed on the type `PriceListItem` and `PriceListId`) |
+| `AppDbContext` | `HasColumnType(SqlTypes.Money)`, the unique index with `IncludeProperties`, the check constraint, the touch rule of the price list (keyed on the type `PriceListItem` and `PriceListId`; since DDD-23 a line of `TouchedRoots`) |
 
 No query filters, orders, sums, searches or groups by `ListPrice` (grep of `src`). `EfPriceListLabelReader`, the "price list labels" reader, reads the SKU of a product and the code of a unit only; it never touches the price. `PriceListItem` is not in the row-audited set (`AppDbContext.Audited`): a price change reaches the audit log through `PriceListAuditSubscriber` (the words in `ListPriceChanges`), from domain facts.
 

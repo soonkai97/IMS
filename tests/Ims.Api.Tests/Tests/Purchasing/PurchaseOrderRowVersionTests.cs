@@ -8,7 +8,7 @@ namespace Ims.Api.Tests.Tests.Purchasing;
 
 /// <summary>
 /// The concurrency token of an order is its header's ROW_VERSION. A save that replaces only the lines changes no column of the header, so the context must mark the header as revised
-/// (<c>TouchPurchaseOrdersWithChangedLines</c>), or the token a client holds would stay valid across an edit of the lines. Tested on the DbContext itself, not through the API, which also
+/// (<c>TouchedRoots</c>), or the token a client holds would stay valid across an edit of the lines. Tested on the DbContext itself, not through the API, which also
 /// replaces the header's own fields and so could not tell.
 /// </summary>
 [Collection(ApiCollection.Name)]
