@@ -45,7 +45,7 @@ public class RemovedTaxFieldsTests(ApiFixture fixture) : IAsyncLifetime
 
         var created = (await _admin.PostAsync("/api/products", WithOldKeys(request))).ShouldBeOk();
         var product = created.Read<ProductDto>();
-        var updated = (await _admin.PutAsync($"/api/products/{product.Id}", WithOldKeys(request with { Name = Unique.Name("Renamed") }))).ShouldBeOk();
+        var updated = (await _admin.Products.UpdateRawAsync(product.Id, WithOldKeys(request with { Name = Unique.Name("Renamed") }))).ShouldBeOk();
 
         AssertNoTaxKeys(created);
         AssertNoTaxKeys(updated);
@@ -75,12 +75,12 @@ public class RemovedTaxFieldsTests(ApiFixture fixture) : IAsyncLifetime
         var partnerRequest = new PartnerSaveRequest(PartnerType.Customer, Unique.Name("Same"), "0123", true);
         var partner = (await _admin.Partners.CreateAsync(partnerRequest)).Data<PartnerDto>();
 
-        (await _admin.PutAsync($"/api/products/{product.Id}", WithOldKeys(productRequest))).ShouldBeOk(); // same values, old keys on top
+        (await _admin.Products.UpdateRawAsync(product.Id, WithOldKeys(productRequest))).ShouldBeOk(); // same values, old keys on top
         (await _admin.PutAsync($"/api/partners/{partner.Id}", WithOldKeys(partnerRequest))).ShouldBeOk();
         Assert.DoesNotContain(await AuditRowsAsync(nameof(Domain.Product), product.Id), e => e.Action == AuditActions.RowUpdated);
         Assert.DoesNotContain(await AuditRowsAsync(nameof(Domain.Partner), partner.Id), e => e.Action == AuditActions.RowUpdated);
 
-        (await _admin.PutAsync($"/api/products/{product.Id}", WithOldKeys(productRequest with { Name = Unique.Name("Renamed") }))).ShouldBeOk();
+        (await _admin.Products.UpdateRawAsync(product.Id, WithOldKeys(productRequest with { Name = Unique.Name("Renamed") }))).ShouldBeOk();
         (await _admin.PutAsync($"/api/partners/{partner.Id}", WithOldKeys(partnerRequest with { Contact = "0999" }))).ShouldBeOk();
         var productUpdate = Assert.Single(await AuditRowsAsync(nameof(Domain.Product), product.Id), e => e.Action == AuditActions.RowUpdated);
         var partnerUpdate = Assert.Single(await AuditRowsAsync(nameof(Domain.Partner), partner.Id), e => e.Action == AuditActions.RowUpdated);
