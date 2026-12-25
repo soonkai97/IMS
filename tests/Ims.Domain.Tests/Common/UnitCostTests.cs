@@ -151,11 +151,11 @@ public class UnitCostTests
     [Fact]
     public void CostingPolicy_BaseUnitCost_ReturnsThePerBaseUnitCostAsAUnitCost()
     {
-        Assert.Equal(UnitCost.PerBaseUnit(120m, 3m, 36m), CostingPolicy.BaseUnitCost(DocumentType.Receipt, 120m, 3m, 36m));
-        Assert.Equal(UnitCost.Zero, CostingPolicy.BaseUnitCost(DocumentType.Issue, 120m, 3m, 36m));
-        Assert.Equal(UnitCost.Zero, CostingPolicy.BaseUnitCost(DocumentType.Receipt, null, 3m, 36m));
-        Assert.Equal(UnitCost.Zero, CostingPolicy.BaseUnitCost(DocumentType.Receipt, 120m, 3m, 0m));
-        Assert.Throws<DomainException>(() => CostingPolicy.BaseUnitCost(DocumentType.Receipt, 1_000_000_000m, 1m, 0.0001m));
+        Assert.Equal(UnitCost.PerBaseUnit(120m, 3m, 36m), CostingPolicy.BaseUnitCost(DocumentType.Receipt, Money.Rounded(120m), Quantity.Positive(3m), Quantity.Positive(36m)));
+        Assert.Equal(UnitCost.Zero, CostingPolicy.BaseUnitCost(DocumentType.Issue, Money.Rounded(120m), Quantity.Positive(3m), Quantity.Positive(36m)));
+        Assert.Equal(UnitCost.Zero, CostingPolicy.BaseUnitCost(DocumentType.Receipt, null, Quantity.Positive(3m), Quantity.Positive(36m)));
+        Assert.Equal(UnitCost.Zero, CostingPolicy.BaseUnitCost(DocumentType.Receipt, Money.Rounded(120m), Quantity.Positive(3m), Quantity.Zero));
+        Assert.Throws<DomainException>(() => CostingPolicy.BaseUnitCost(DocumentType.Receipt, Money.Rounded(1_000_000_000m), Quantity.Positive(1m), Quantity.Positive(0.0001m)));
     }
 
     // ---- Blend: the moving weighted average of StockBalance.Receive (BR-05) ----
@@ -216,5 +216,29 @@ public class UnitCostTests
         var blended = UnitCost.Blend(Quantity.Signed(1m), max, Quantity.Positive(1m), UnitCost.Of(Limits.MaxCostPerBaseUnit - 1m));
 
         Assert.True(blended <= max);
+    }
+
+    // ---- FromStored (DDD-22 review: a stored cost is read as it is) ----
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("2.50")]
+    [InlineData("999999999999")]
+    [InlineData("999999999999.5")]                // above Limits.MaxCostPerBaseUnit and inside decimal(22,10): a legacy row, it must load
+    [InlineData("1.00000000005")]                 // more places than the column keeps: kept as it was given, not rounded
+    public void FromStored_KeepsTheValueAndTheScaleWithoutValidating(string text)
+    {
+        var cost = UnitCost.FromStored(Dec(text));
+
+        Assert.True(SameBits(Dec(text), cost.Value));
+    }
+
+    [Fact]
+    public void FromStored_OfALegacyCostAboveTheLimit_LoadsWhereOfRefuses()
+    {
+        var legacy = Dec("999999999999.5");
+
+        Assert.Throws<DomainException>(() => UnitCost.Of(legacy));
+        Assert.Equal(legacy, UnitCost.FromStored(legacy).Value);
     }
 }

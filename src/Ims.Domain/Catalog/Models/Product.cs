@@ -105,6 +105,16 @@ public sealed class Product : PublicEntity
         if (!IsActive) throw new DomainException(Messages.ProductInactive(Sku));
     }
 
+    /// <summary>
+    /// This product once it is known to be usable on documents. A caller that builds the value objects of a line factory (<see cref="Quantity"/>, <see cref="Money"/>) writes this as the FIRST argument, so the
+    /// product is judged before the quantity and the cost are, the order the factory has always answered in (an inactive product and a quantity of zero is "inactive").
+    /// </summary>
+    public Product UsableOnDocuments()
+    {
+        EnsureUsableOnDocuments();
+        return this;
+    }
+
     private void AssignBaseUnit(Uom unit)
     {
         BaseUom = unit;

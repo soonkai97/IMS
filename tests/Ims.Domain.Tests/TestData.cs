@@ -64,10 +64,37 @@ public static class TestData
         return product;
     }
 
-    public static StockDocumentLine NewLine(Product product, DocumentType type, decimal qty, decimal? unitCost = null, int? uomId = null, int lineId = 0)
+    public static StockDocumentLine NewLine(Product product, DocumentType type, decimal qty, decimal? unitCost = null, int? uomId = null, int lineId = 0, bool costFromAverage = false)
     {
-        var line = StockDocumentLine.Create(product, type, qty, uomId, unitCost, null);
+        var line = CreateLine(product, type, qty, uomId, unitCost, null, costFromAverage);
         return lineId == 0 ? line : line.WithId(lineId);
+    }
+
+    /// <summary>A line of a document made from an order: the order line it names and its price.</summary>
+    public static StockDocumentLine NewLinkedLine(Product product, DocumentType type, decimal qty, decimal? unitCost, int? purchaseOrderLineNo = null, int? salesOrderLineNo = null) =>
+        CreateLine(product, type, qty, null, unitCost, null, costFromAverage: false, purchaseOrderLineNo: purchaseOrderLineNo, salesOrderLineNo: salesOrderLineNo);
+
+    /// <summary>A line of a return, naming the line of the original it returns and, for a customer return, the cost the goods left at.</summary>
+    public static StockDocumentLine NewReturnLine(Product product, DocumentType type, decimal qty, int? uomId, int returnOfLineNo, decimal originalUnitCost) =>
+        CreateReturnLine(product, type, qty, uomId, null, returnOfLineNo, originalUnitCost);
+
+    /// <summary>A cost entered per unit, as the line factory takes it: money with two places (a fraction of a cent is refused with its own sentence, as the request does).</summary>
+    public static Money? Entered(decimal? cost) => cost is { } value ? Money.Exact(value, Messages.CostTooPrecise) : null;
+
+    /// <summary>The line factory with the plain numbers a test has: the quantity must be above zero and the cost exact to the cent, or the value objects refuse first.</summary>
+    public static StockDocumentLine CreateLine(Product product, DocumentType documentType, decimal qty, int? uomId, decimal? unitCost, string? remark, bool costFromAverage = false,
+        int? purchaseOrderLineNo = null, int? salesOrderLineNo = null, int? returnOfLineNo = null) =>
+        StockDocumentLine.Create(product, documentType, Quantity.Positive(qty), uomId, Entered(unitCost), remark, costFromAverage, purchaseOrderLineNo, salesOrderLineNo, returnOfLineNo);
+
+    /// <summary>The return line factory with the plain numbers a test has.</summary>
+    public static StockDocumentLine CreateReturnLine(Product product, DocumentType documentType, decimal qty, int? uomId, string? remark, int returnOfLineNo, decimal originalUnitCost) =>
+        StockDocumentLine.CreateReturn(product, documentType, Quantity.Positive(qty), uomId, remark, returnOfLineNo, UnitCost.Of(originalUnitCost));
+
+    /// <summary>Gives a stock document its number (the text of a stored one) and returns the same instance.</summary>
+    public static StockDocument Numbered(this StockDocument doc, string no)
+    {
+        doc.AssignNumber(DocumentNumber.FromStored(no));
+        return doc;
     }
 
     /// <summary>A Draft receipt with the given (product, qty, cost) lines. Lines get ids 1..n in the order given.</summary>

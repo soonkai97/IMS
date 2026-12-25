@@ -14,7 +14,7 @@ public class StockDocumentEventsTests
     private static StockDocument NewReceiptDraft()
     {
         var doc = StockDocument.Create(DocumentType.Receipt, NewWarehouse(), NewSupplier(), null, null, Creator, Now).WithId(1);
-        doc.AssignNumber(Number);
+        doc.AssignNumber(DocumentNumber.FromStored(Number));
         return doc;
     }
 
@@ -59,7 +59,7 @@ public class StockDocumentEventsTests
     {
         var doc = StockDocument.Create(DocumentType.Receipt, NewWarehouse(), NewSupplier(), null, null, Creator, Now);
         Assert.Empty(doc.DomainEvents);   // the audit row of a create names the number and counts the lines: the first is assigned, the second is known only when the lines arrive
-        doc.AssignNumber(Number);
+        doc.AssignNumber(DocumentNumber.FromStored(Number));
         Assert.Empty(doc.DomainEvents);
 
         doc.AddLines([NewLine(NewProduct(1, "A"), DocumentType.Receipt, 5m, 2m), NewLine(NewProduct(2, "B"), DocumentType.Receipt, 1m, 3m)]);
@@ -72,7 +72,7 @@ public class StockDocumentEventsTests
     public void A_new_issue_raises_Created_with_the_type_Issue()
     {
         var doc = StockDocument.Create(DocumentType.Issue, NewWarehouse(), NewCustomer(), IssuePurpose.Sale, null, Creator, Now);
-        doc.AssignNumber("ISS-WH1-2601-0001");
+        doc.AssignNumber(DocumentNumber.FromStored("ISS-WH1-2601-0001"));
 
         doc.AddLines([NewLine(NewProduct(), DocumentType.Issue, 5m)]);
 
@@ -109,7 +109,7 @@ public class StockDocumentEventsTests
         order.ReplaceLines([PurchaseOrderLine.Create(NewProduct(), 5m, null, 2m, null)]);
         order.Submit(11, requiresApproval: false, isLarge: false, Now);
         var receipt = StockDocument.CreateFromPurchaseOrder(order, 3, Now);
-        receipt.AssignNumber(Number);
+        receipt.AssignNumber(DocumentNumber.FromStored(Number));
         Assert.Empty(receipt.DomainEvents);
 
         receipt.AddLines([NewLine(NewProduct(), DocumentType.Receipt, 5m, 2m)]);
@@ -125,7 +125,7 @@ public class StockDocumentEventsTests
         order.ReplaceLines([SalesOrderLine.Create(NewProduct(), 5m, null, 2m, null)]);
         order.Submit(11, requiresApproval: false, isLarge: false, Now);
         var delivery = StockDocument.CreateFromSalesOrder(order, 3, Now);
-        delivery.AssignNumber("ISS-WH1-2601-0001");
+        delivery.AssignNumber(DocumentNumber.FromStored("ISS-WH1-2601-0001"));
 
         delivery.AddLines([NewLine(NewProduct(), DocumentType.Issue, 5m)]);
 
@@ -136,15 +136,15 @@ public class StockDocumentEventsTests
     public void A_return_names_the_document_it_returns_in_Created()
     {
         var sale = StockDocument.Create(DocumentType.Issue, NewWarehouse(), NewCustomer(), IssuePurpose.Sale, null, Creator, Now).WithId(10);
-        sale.AssignNumber("ISS-WH1-2601-0009");
+        sale.AssignNumber(DocumentNumber.FromStored("ISS-WH1-2601-0009"));
         sale.AddLines([NewLine(NewProduct(), DocumentType.Issue, 8m, lineId: 21)]);
         sale.Submit(Submitter, requiresApproval: false, Now);
         sale.MarkPosted(Approver, Now, overrideUsed: false);
         sale.ClearDomainEvents();
         var draft = StockDocument.CreateReturn(sale, Creator, Now);
-        draft.AssignNumber(Number);
+        draft.AssignNumber(DocumentNumber.FromStored(Number));
 
-        draft.AddLines([StockDocumentLine.CreateReturn(NewProduct(), DocumentType.Receipt, 8m, null, remark: null, 1, 3m)]);
+        draft.AddLines([CreateReturnLine(NewProduct(), DocumentType.Receipt, 8m, null, remark: null, 1, 3m)]);
 
         Assert.Equal(new StockDocumentCreated(Number, DocumentType.Receipt, 1, 1, DocumentLinkKind.Return, "ISS-WH1-2601-0009"), Only<StockDocumentCreated>(draft));
     }
@@ -192,7 +192,9 @@ public class StockDocumentEventsTests
     public void Submitted_keeps_the_scale_of_the_amount_as_computed_because_the_audit_row_prints_a_decimal_as_it_is(string cost, string printed)
     {
         var doc = NewReceiptDraft();
-        doc.AddLines([NewLine(NewProduct(), DocumentType.Receipt, 1m, decimal.Parse(cost, CultureInfo.InvariantCulture), lineId: 1)]);
+        var line = NewLine(NewProduct(), DocumentType.Receipt, 1m, decimal.Parse(cost, CultureInfo.InvariantCulture), lineId: 1);
+        line.WithPrivate(nameof(StockDocumentLine.Amount), decimal.Parse(cost, CultureInfo.InvariantCulture));   // as the amount of a line is when it is not new: a capped average has none of the places, a stored one has two (a new line holds Money, so always two)
+        doc.AddLines([line]);
 
         doc.Submit(Submitter, requiresApproval: false, Now);
 
@@ -203,7 +205,7 @@ public class StockDocumentEventsTests
     public void Submitted_carries_the_total_of_the_document_also_when_a_line_is_capped_at_the_line_limit()
     {
         var doc = StockDocument.Create(DocumentType.Issue, NewWarehouse(), NewCustomer(), IssuePurpose.Sale, null, Creator, Now).WithId(1);
-        doc.AssignNumber("ISS-WH1-2601-0001");
+        doc.AssignNumber(DocumentNumber.FromStored("ISS-WH1-2601-0001"));
         var product = NewProduct();
         doc.AddLines([NewLine(product, DocumentType.Issue, 3m, lineId: 1), NewLine(NewProduct(2, "B"), DocumentType.Issue, 1m, lineId: 2)]);
         doc.EstimateIssueCosts(new Dictionary<int, decimal> { [product.Id] = Limits.MaxLineAmount, [2] = 4m });   // 3 x the limit is capped at the limit, 1 x 4.00 is not
@@ -428,7 +430,7 @@ public class StockDocumentEventsTests
         order.ReplaceLines([SalesOrderLine.Create(NewProduct(), 5m, null, 10m, null)]);
         order.Submit(Creator, requiresApproval: false, isLarge: false, Now);
         var delivery = StockDocument.CreateFromSalesOrder(order, Creator, Now);
-        delivery.AssignNumber("ISS-WH1-2601-0001");
+        delivery.AssignNumber(DocumentNumber.FromStored("ISS-WH1-2601-0001"));
         delivery.AddLines([NewLine(NewProduct(), DocumentType.Issue, 5m)]);
         delivery.Submit(Submitter, requiresApproval: false, Now);
         delivery.ClearDomainEvents();

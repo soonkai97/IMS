@@ -12,9 +12,9 @@ public class KnownReceiptCostTests
     {
         var doc = StockDocument.Create(DocumentType.Receipt, NewWarehouse(), NewSupplier(), null, null, Creator, Now).WithId(1);
         doc.AddLines([
-            StockDocumentLine.Create(P(1), DocumentType.Receipt, 4m, null, null, null, costFromAverage: true).WithId(1),
-            StockDocumentLine.Create(P(2), DocumentType.Receipt, 10m, null, null, null, costFromAverage: true).WithId(2),
-            StockDocumentLine.Create(P(3), DocumentType.Receipt, 2m, null, 7m, null).WithId(3)]);
+            CreateLine(P(1), DocumentType.Receipt, 4m, null, null, null, costFromAverage: true).WithId(1),
+            CreateLine(P(2), DocumentType.Receipt, 10m, null, null, null, costFromAverage: true).WithId(2),
+            CreateLine(P(3), DocumentType.Receipt, 2m, null, 7m, null).WithId(3)]);
 
         doc.ApplyKnownReceiptCosts(new Dictionary<int, decimal> { [1] = 2.5m, [3] = 99m });
 

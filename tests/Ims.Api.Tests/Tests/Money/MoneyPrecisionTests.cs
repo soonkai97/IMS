@@ -58,6 +58,20 @@ public class MoneyPrecisionTests(ApiFixture fixture)
     }
 
     [Fact]
+    public async Task A_sub_cent_cost_on_an_issue_is_not_judged_because_an_issue_is_valued_at_the_average()
+    {
+        // The line factory takes money, so the line builder builds it only for a cost that is used (a receipt by someone who may enter cost): an issue never gets one made, whatever the request carried.
+        var s = await StockScenario.CreateAsync(fixture);
+        var product = await s.NewProductAsync();
+
+        var draft = await s.DraftIssueAsync(s.Admin, Warehouse, new Line(product.Id, 1, 1.234m));
+
+        var line = Assert.Single(draft.Lines);
+        Assert.True(line.CostFromAverage);
+        Assert.Equal(0m, line.Amount);
+    }
+
+    [Fact]
     public async Task Editing_a_draft_applies_the_same_rule()
     {
         var s = await StockScenario.CreateAsync(fixture);

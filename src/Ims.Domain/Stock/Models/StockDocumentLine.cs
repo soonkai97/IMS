@@ -34,7 +34,6 @@ public sealed class StockDocumentLine : Entity
     /// </summary>
     public int? ReturnOfLineNo { get; private set; }
 
-
     /// <summary>The base quantity as a value, for the posting path: a movement, any sign, within the bound of a line.</summary>
     internal Quantity BaseQuantity => Quantity.Signed(BaseQty);
 
@@ -89,36 +88,35 @@ public sealed class StockDocumentLine : Entity
     /// Builds a line: the product must be usable, quantities convert to the base unit, the entered cost (per entered unit, at most 2 decimals on a receipt) becomes a
     /// cost per base unit for stock valuation, and the line amount is computed once from the entered quantity and cost.
     /// </summary>
+    /// <param name="qty">The quantity as entered, in <paramref name="uomId"/>: above zero, at most four decimals (the caller builds it with <see cref="Quantity.Positive"/>).</param>
+    /// <param name="unitCost">The cost per ENTERED unit, in money: never negative, at most <see cref="Limits.MaxUnitCost"/>. Only a receipt takes it; an issue is valued at the average whatever it is given.</param>
     /// <param name="costFromAverage">The receipt line takes the average of the product (the cost is not typed): the caller values it afterwards with <see cref="StockDocument.ApplyKnownReceiptCosts"/>. An issue is always valued at the average.</param>
     /// <param name="purchaseOrderLineNo">The line of the purchase order this receipt line receives; the cost is then the order's price (typed by the caller of this method, never from the average).</param>
     /// <param name="salesOrderLineNo">The line of the sales order this delivery line delivers; an issue is valued at the average whatever the order says.</param>
-    public static StockDocumentLine Create(Product product, DocumentType documentType, decimal qty, int? uomId, decimal? unitCost, string? remark, bool costFromAverage = false,
+    public static StockDocumentLine Create(Product product, DocumentType documentType, Quantity qty, int? uomId, Money? unitCost, string? remark, bool costFromAverage = false,
         int? purchaseOrderLineNo = null, int? salesOrderLineNo = null, int? returnOfLineNo = null)
     {
         product.EnsureUsableOnDocuments();
-        if (qty <= 0) throw new DomainException(Messages.QtyPositive);
         var fromAverage = documentType != DocumentType.Receipt || costFromAverage;
         var typed = fromAverage ? null : unitCost;
-        if (typed > Limits.MaxUnitCost) throw new DomainException(Messages.CostTooLarge);
-        if (typed < 0) throw new DomainException(Messages.CostNegative);
-        if (typed is { } entered && !Money.IsExact(entered)) throw new DomainException(Messages.CostTooPrecise);
+        if (typed?.Value > Limits.MaxUnitCost) throw new DomainException(Messages.CostTooLarge);
+        if (typed?.Value < 0) throw new DomainException(Messages.CostNegative);
 
         var uom = uomId ?? product.BaseUomId;
-        var baseQty = product.ToBaseQuantity(qty, uom);
-        if (baseQty > Limits.MaxBaseQuantity) throw new DomainException(Messages.QtyTooLarge);
-        if (baseQty <= 0m) throw new DomainException(Messages.QtyTooSmall); // a fraction of the smallest step of the base unit rounds to nothing
-        var enteredCost = typed ?? 0m;
+        var baseQty = Quantity.Signed(product.ToBaseQuantity(qty.Value, uom)); // within the line limit and four decimals already: the entered quantity is, and a conversion refuses what is not
+        if (!baseQty.IsPositive) throw new DomainException(Messages.QtyTooSmall); // a fraction of the smallest step of the base unit rounds to nothing
+        var enteredCost = typed ?? Money.Zero;
         return new StockDocumentLine
         {
             // Only the key is stored: the product may be a detached read copy, and assigning it as a navigation would make EF insert it again.
             ProductId = product.Id,
-            Qty = qty,
+            Qty = qty.Value,
             UomId = uom,
-            BaseQty = baseQty,
+            BaseQty = baseQty.Value,
             UnitCost = CostingPolicy.BaseUnitCost(documentType, typed, qty, baseQty).Value,
             Remark = remark,
-            EnteredUnitCost = enteredCost,
-            Amount = EnsureAmountFits(Money.Amount(qty, enteredCost)),
+            EnteredUnitCost = enteredCost.Value,
+            Amount = Money.Of(qty.Value, enteredCost.Value).EnsureWithinLineLimit().Value, // round(entered quantity x entered cost, 2): no division in between
             CostFromAverage = fromAverage,
             PurchaseOrderLineNo = purchaseOrderLineNo,
             SalesOrderLineNo = salesOrderLineNo,
@@ -131,11 +129,11 @@ public sealed class StockDocumentLine : Entity
     /// that takes back the goods at the cost they left at: the cost per base unit of the original issue line, whoever saves it; <c>CostFromAverage</c> is false, so nothing re-prices it (a staff save, a typed
     /// cost, the known-cost defaults). The entered cost and the amount follow the average rules (capped at the line limit), so a full return gives back exactly the original amount.
     /// </summary>
-    public static StockDocumentLine CreateReturn(Product product, DocumentType documentType, decimal qty, int? uomId, string? remark, int returnOfLineNo, decimal originalUnitCost)
+    public static StockDocumentLine CreateReturn(Product product, DocumentType documentType, Quantity qty, int? uomId, string? remark, int returnOfLineNo, UnitCost originalUnitCost)
     {
         var line = Create(product, documentType, qty, uomId, unitCost: null, remark, costFromAverage: true, returnOfLineNo: returnOfLineNo);
         if (documentType != DocumentType.Receipt) return line;
-        line.ValueAtAverage(originalUnitCost);
+        line.ValueAtAverage(originalUnitCost.Value);
         line.CostFromAverage = false;
         return line;
     }
@@ -159,7 +157,7 @@ public sealed class StockDocumentLine : Entity
     internal void SetKnownCost(decimal costPerBaseUnit) => ValueAtAverage(costPerBaseUnit);
 
     /// <summary>Issues are booked at the average cost in force when they post (BR-05).</summary>
-    internal void BookIssueCost(decimal averageCost) => ValueAtAverage(averageCost);
+    internal void BookIssueCost(UnitCost averageCost) => ValueAtAverage(averageCost.Value);
 
     /// <summary>
     /// The line takes a cost per base unit (the average): the amount is the base quantity times it, and the entered-unit cost is the same cost per entered unit.
@@ -173,15 +171,11 @@ public sealed class StockDocumentLine : Entity
         EnteredUnitCost = Qty > 0 ? Math.Min(Money.Round(costPerBaseUnit * BaseQty / Qty), Limits.MaxLineAmount) : 0m;
     }
 
-    /// <summary>A line amount is stored as <c>decimal(18,2)</c>: above <see cref="Limits.MaxLineAmount"/> the answer is a 400 with a sentence, never a database overflow.</summary>
-    private static decimal EnsureAmountFits(decimal amount) =>
-        amount > Limits.MaxLineAmount ? throw new DomainException(Messages.LineAmountTooLarge) : amount;
-
     /// <summary>Remembers what posting this receipt line did to the moving average, so reversing it can put the average back.</summary>
-    internal void RecordAverageChange(decimal before, decimal after, int? previousLineId)
+    internal void RecordAverageChange(UnitCost before, UnitCost after, int? previousLineId)
     {
-        AvgCostBefore = before;
-        AvgCostAfter = after;
+        AvgCostBefore = before.Value;
+        AvgCostAfter = after.Value;
         PreviousLineId = previousLineId;
     }
 }

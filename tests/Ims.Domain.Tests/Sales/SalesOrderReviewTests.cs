@@ -224,7 +224,7 @@ public class SalesOrderRoundingTests
     {
         var product = Carton(0.1m);
 
-        Assert.Equal(Messages.QtyTooSmall, Assert.Throws<DomainException>(() => StockDocumentLine.Create(product, DocumentType.Issue, 0.0001m, CartonId, null, null, costFromAverage: true)).Message);
+        Assert.Equal(Messages.QtyTooSmall, Assert.Throws<DomainException>(() => CreateLine(product, DocumentType.Issue, 0.0001m, CartonId, null, null, costFromAverage: true)).Message);
     }
 
     [Fact]

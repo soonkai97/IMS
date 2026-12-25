@@ -144,7 +144,7 @@ public class ReturnTests
     {
         var product = NewProduct(cartonFactor: 12m);
 
-        var line = StockDocumentLine.CreateReturn(product, DocumentType.Receipt, 2m, CartonId, "back", returnOfLineNo: 3, originalUnitCost: 0.25m);
+        var line = CreateReturnLine(product, DocumentType.Receipt, 2m, CartonId, "back", returnOfLineNo: 3, originalUnitCost: 0.25m);
 
         Assert.Equal((3, 24m, 0.25m, false), (line.ReturnOfLineNo, line.BaseQty, line.UnitCost, line.CostFromAverage));
         Assert.Equal(6m, line.Amount);            // 24 pieces at 0.25
@@ -154,10 +154,10 @@ public class ReturnTests
     [Fact]
     public void A_supplier_return_line_is_an_ordinary_issue_line_valued_at_the_average_and_the_cost_of_a_return_line_is_capped_at_the_line_limit()
     {
-        var issue = StockDocumentLine.CreateReturn(NewProduct(), DocumentType.Issue, 5m, null, null, returnOfLineNo: 1, originalUnitCost: 99m);
+        var issue = CreateReturnLine(NewProduct(), DocumentType.Issue, 5m, null, null, returnOfLineNo: 1, originalUnitCost: 99m);
         Assert.Equal((true, 0m, 1), (issue.CostFromAverage, issue.UnitCost, issue.ReturnOfLineNo)); // the cost passed in is not used: the average is booked at posting
 
-        var huge = StockDocumentLine.CreateReturn(NewProduct(), DocumentType.Receipt, 2_000_000m, null, null, 1, originalUnitCost: 999_999_999m);
+        var huge = CreateReturnLine(NewProduct(), DocumentType.Receipt, 2_000_000m, null, null, 1, originalUnitCost: 999_999_999m);
         Assert.Equal(Limits.MaxLineAmount, huge.Amount);
     }
 
@@ -187,7 +187,7 @@ public class ReturnTests
     }
 
     private static StockDocumentLine ReturnLine(decimal qty, int no = 1) =>
-        StockDocumentLine.CreateReturn(NewProduct(cartonFactor: 0.666667m), DocumentType.Receipt, qty, CartonId, null, no, originalUnitCost: 0.5m);
+        CreateReturnLine(NewProduct(cartonFactor: 0.666667m), DocumentType.Receipt, qty, CartonId, null, no, originalUnitCost: 0.5m);
 
     [Fact]
     public void Three_returns_of_one_against_an_original_of_three_cannot_add_up_to_more_base_quantity_than_the_original_the_last_takes_the_rest()

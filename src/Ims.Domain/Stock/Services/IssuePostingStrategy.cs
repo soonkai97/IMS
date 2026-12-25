@@ -18,7 +18,7 @@ public sealed class IssuePostingStrategy : IPostingStrategy
         }
 
         var cost = balance.Issue(line.BaseQuantity, allowNegative: true);
-        line.BookIssueCost(cost.Value);
+        line.BookIssueCost(cost);
         ctx.AddEntry(line, line.NegatedBaseQuantity, balance.OnHand, cost, LedgerReason.Issue);
     }
 

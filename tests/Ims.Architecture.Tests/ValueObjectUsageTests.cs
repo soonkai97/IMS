@@ -28,9 +28,10 @@ public class ValueObjectUsageTests
     /// 77 since DDD-21 (82 before, -5): <c>StockBalance.Receive</c>, <c>Issue</c> and <c>Unreceive</c>, <c>StockLedgerEntry.Create</c> and <c>PostingContext.AddEntry</c> take <c>Quantity</c> and <c>UnitCost</c>. What stays, on purpose: the <c>StockBalance</c> and <c>StockLedgerEntry</c> properties (level 1: the entity keeps its decimal, DDD-18 and the ADR), and <c>CostingPolicy.BaseUnitCost</c>, which returns a <c>UnitCost</c> but still takes the entered cost per unit and the entered and base quantities as decimals (an entered quantity has any scale, and a base-unit line keeps its base quantity as it was entered; DDD-22 moves them with the line factories).
     /// 76 since DDD-19 (77 before, -1): <c>UomConversion.Factor</c> is a <c>ConversionFactor</c>. Its create and change signatures keep a <c>decimal</c> parameter (the request carries a decimal and the domain validates it).
     /// 75 since DDD-20, sales PR (76 before, -1): <c>PriceListItem.ListPrice</c> is a <c>Money</c>. <c>PriceListItem.Create</c> keeps a <c>decimal</c> price parameter (the request carries a decimal and the domain validates it); the <c>SalesOrderLine</c> members stay (the price-changed audit row prints the entered price at the scale it was entered, SQL sums the amount; ADR section 11).
+    /// 72 since DDD-22 (75 before, -3): <c>StockDocumentLine.Create</c> and <c>CreateReturn</c> take <c>Quantity</c>, <c>Money</c> and <c>UnitCost</c>, and <c>CostingPolicy.BaseUnitCost</c> takes <c>Money</c> and two <c>Quantity</c>. What stays, on purpose: the line properties (level 1: the columns are summed, searched and projected by SQL, so the entity keeps its decimal), <c>Product.ToBaseQuantity</c> and <c>UnitConversion.ToBase</c> (the sales and purchase lines still call them with decimals, DDD-20), and the average-cost dictionaries of <c>EstimateIssueCosts</c> and <c>ApplyKnownReceiptCosts</c> (they are not counted: their parameter is not a decimal).
     /// </para>
     /// </summary>
-    private const int PrimitiveBaseline = 75;
+    private const int PrimitiveBaseline = 72;
 
     // ---- ValueObjectsStayOffTheWire, over the real source ----
 

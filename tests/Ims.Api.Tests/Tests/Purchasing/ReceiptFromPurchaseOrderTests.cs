@@ -205,4 +205,32 @@ public class ReceiptFromPurchaseOrderTests(ApiFixture fixture) : IAsyncLifetime
         Assert.Null(hidden.PurchaseOrder);
         Assert.All(hidden.Lines, l => Assert.Null(l.PurchaseOrderLineNo));
     }
+
+    /// <summary>
+    /// A line whose quantity is all received but whose BASE quantity is not (three cartons of 0.333333 are 1.0000 piece, three receipts of one carton take 0.9999): the handler filters on the base quantity
+    /// (0.0001 left) and builds from the quantity in the order's unit (0 left). That remainder can never be drafted (an EXISTING fault, its own ticket); the answer is pinned so a change is seen, and the product
+    /// is still judged first (an inactive product is named, as the factory has always done).
+    /// </summary>
+    [Fact]
+    public async Task A_base_remainder_with_no_quantity_left_is_refused_with_the_quantity_sentence_and_an_inactive_product_is_named_first()
+    {
+        var carton = (await _p.Admin.Units.CreateAsync(Unique.Code("CT"), "Carton")).Data<Application.Features.Catalog.UomDto>();
+        var product = await _p.NewProductAsync(customize: b => b.WithConversion(carton.Id, 0.333333m));
+        var order = await _p.ApprovedAsync((product.Id, 3m, 120m, carton.Id));
+        for (var n = 0; n < 3; n++)
+        {
+            var draft = await _p.ReceiptFromAsync(order);
+            (await _p.Clerk.Documents.UpdateAsync(draft.Id, PurchasingScenario.Save(draft, PurchasingScenario.LineFor(product.Id, 1m, 1, uomId: carton.Id)), draft.ConcurrencyToken)).ShouldBeOk();
+            await _p.PostAsync(await _p.Stock.GetAsync(draft.Id), _p.Clerk);
+        }
+        var line = Assert.Single((await _p.ReadAsync(order.Id)).Lines);
+        Assert.Equal((0m, 0.0001m), (line.RemainingQty, line.RemainingBaseQty)); // nothing in cartons, a ten-thousandth of a piece
+
+        var open = (await _p.Clerk.PurchaseOrders.CreateReceiptAsync(order.Id)).ShouldBeProblem(HttpStatusCode.BadRequest);
+        Assert.Equal(Messages.QtyPositive, open.Detail);
+
+        await fixture.Database.ExecuteAsync("UPDATE Product SET IsActive = 0 WHERE PublicId = @id", ("@id", product.Id));
+        var inactive = (await _p.Clerk.PurchaseOrders.CreateReceiptAsync(order.Id)).ShouldBeProblem(HttpStatusCode.BadRequest);
+        Assert.Equal(Messages.ProductInactive(product.Sku), inactive.Detail);
+    }
 }
