@@ -346,7 +346,7 @@ public class StockDocumentStateMachineTests
     public void Recall_FromSubmitted_ReturnsToAnOrdinaryDraftWithNothingOfTheSubmissionLeft(bool requiresApproval, bool isLarge, bool requiresOverride)
     {
         var doc = NewReceipt(1, (NewProduct(), 5m, 2m));
-        doc.AssignNumber("RCV-WH01-2601-0001");
+        doc.AssignNumber(DocumentNumber.FromStored("RCV-WH01-2601-0001"));
         doc.Submit(Submitter, requiresApproval, Now, isLarge, requiresOverride);
 
         doc.Recall();

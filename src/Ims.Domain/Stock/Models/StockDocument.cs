@@ -222,11 +222,11 @@ public sealed class StockDocument : AggregateRoot
         };
     }
 
-    /// <summary>The number is allocated once (BR-11) and never changes afterwards.</summary>
-    public void AssignNumber(string no)
+    /// <summary>The number is allocated once (BR-11) and never changes afterwards. A number that is not assigned (the default) assigns nothing. The column stays a <c>string</c> (SQL searches it), so the text is what is kept.</summary>
+    public void AssignNumber(DocumentNumber number)
     {
         if (No.Length > 0) throw new DomainException(Messages.NumberAlreadyAssigned(No));
-        No = no;
+        No = number.Value;
     }
 
     public void UpdateHeader(Partner? partner, IssuePurpose? purpose, string? remark)

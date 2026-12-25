@@ -21,7 +21,7 @@ public class CostQueryGuardTests
     [Fact]
     public async Task KnownReceiptCosts_AreReadForAReceiptWithALineAtTheAverageAndForNothingElse()
     {
-        var atAverage = StockDocumentLine.Create(NewProduct(), DocumentType.Receipt, 2m, null, null, null, costFromAverage: true);
+        var atAverage = CreateLine(NewProduct(), DocumentType.Receipt, 2m, null, null, null, costFromAverage: true);
         var receipt = NewReceipt(1);
         receipt.AddLines([atAverage]);
         Assert.Equal(1, await DefaultsQueriesAsync(receipt));

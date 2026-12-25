@@ -129,8 +129,10 @@ public class PostingPathValueObjectsTests
     [Fact]
     public void AnIssueLineWithAFifthDecimalInItsBaseQuantity_IsRefusedAtPostingWithTheQuantitySentence()
     {
-        // The API refuses a fifth decimal in the request, and a line in the base unit keeps its quantity as entered, so only the domain can be given one. A receipt already refused it.
-        var doc = NewIssue(2, (_product, 1.00001m)).Submitted();
+        // A line can no longer be BUILT with a fifth decimal (the Quantity refuses it, StockDocumentLineValueObjectsTests), so this is a row the domain did not write: a stored base quantity that was edited by hand. A receipt already refused it.
+        var doc = NewIssue(2, (_product, 1m));
+        doc.Lines[0].WithPrivate(nameof(StockDocumentLine.BaseQty), 1.00001m).WithPrivate(nameof(StockDocumentLine.Qty), 1.00001m);
+        doc.Submitted();
         var balance = NewBalance(5, 10m, 2m);
         var ctx = NewContext(doc);
 
@@ -172,7 +174,7 @@ public class PostingPathValueObjectsTests
     [Fact]
     public void BaseUnitCost_ReturnsAUnitCost_WhoseValueIsTheStoredDecimal()
     {
-        UnitCost cost = CostingPolicy.BaseUnitCost(DocumentType.Receipt, 10m, 1m, 3m);
+        UnitCost cost = CostingPolicy.BaseUnitCost(DocumentType.Receipt, Entered(10m), Q(1m), Q(3m));
 
         Assert.Equal(UnitCost.Of(3.3333333333m), cost);
         Assert.Equal(3.3333333333m, cost.Value);

@@ -74,7 +74,7 @@ public class DeliveryFromSalesOrderTests
     [Fact]
     public void A_delivery_line_for_an_order_line_keeps_its_number_and_is_valued_at_the_average_with_no_price()
     {
-        var line = StockDocumentLine.Create(NewProduct(), DocumentType.Issue, 4m, null, null, null, costFromAverage: true, salesOrderLineNo: 3);
+        var line = CreateLine(NewProduct(), DocumentType.Issue, 4m, null, null, null, costFromAverage: true, salesOrderLineNo: 3);
 
         Assert.Equal((3, true, 0m, (int?)null), (line.SalesOrderLineNo, line.CostFromAverage, line.EnteredUnitCost, line.PurchaseOrderLineNo));
     }

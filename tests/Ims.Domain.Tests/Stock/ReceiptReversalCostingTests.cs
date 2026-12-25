@@ -441,7 +441,7 @@ public class ReceiptReversalCostingTests
     {
         var product = NewProduct(id: 6, cartonFactor: 0.000001m); // 1,000 cartons are a thousandth of a base unit: above the rounding step, below any sensible cost
 
-        var ex = Assert.Throws<DomainException>(() => StockDocumentLine.Create(product, DocumentType.Receipt, 1000m, CartonId, 900_000_000m, null));
+        var ex = Assert.Throws<DomainException>(() => CreateLine(product, DocumentType.Receipt, 1000m, CartonId, 900_000_000m, null));
 
         Assert.Equal(Messages.CostTooLargeForUnit, ex.Message);
     }
@@ -449,10 +449,10 @@ public class ReceiptReversalCostingTests
     [Fact]
     public void AUnitCostAboveTheLimit_IsRefused()
     {
-        var ex = Assert.Throws<DomainException>(() => StockDocumentLine.Create(_product, DocumentType.Receipt, 1m, null, Limits.MaxUnitCost + 1m, null));
+        var ex = Assert.Throws<DomainException>(() => CreateLine(_product, DocumentType.Receipt, 1m, null, Limits.MaxUnitCost + 1m, null));
 
         Assert.Equal(Messages.CostTooLarge, ex.Message);
-        Assert.Equal(Limits.MaxUnitCost, StockDocumentLine.Create(_product, DocumentType.Receipt, 1m, null, Limits.MaxUnitCost, null).UnitCost);
+        Assert.Equal(Limits.MaxUnitCost, CreateLine(_product, DocumentType.Receipt, 1m, null, Limits.MaxUnitCost, null).UnitCost);
     }
 
     /// <summary>A receipt posted before the snapshot existed has none, and the balance carries no marker for it.</summary>

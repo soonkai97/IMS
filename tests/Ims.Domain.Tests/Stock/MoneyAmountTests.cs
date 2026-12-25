@@ -14,7 +14,7 @@ public class MoneyAmountTests
     [InlineData("10.005")]
     public void ALine_RefusesAUnitCostWithAFractionOfACent(string cost)
     {
-        var ex = Assert.Throws<DomainException>(() => StockDocumentLine.Create(P(1), DocumentType.Receipt, 1m, null, decimal.Parse(cost, System.Globalization.CultureInfo.InvariantCulture), null));
+        var ex = Assert.Throws<DomainException>(() => CreateLine(P(1), DocumentType.Receipt, 1m, null, decimal.Parse(cost, System.Globalization.CultureInfo.InvariantCulture), null));
 
         Assert.Equal(Messages.CostTooPrecise, ex.Message);
     }
@@ -29,7 +29,7 @@ public class MoneyAmountTests
     {
         var value = decimal.Parse(cost, System.Globalization.CultureInfo.InvariantCulture);
 
-        var line = StockDocumentLine.Create(P(1), DocumentType.Receipt, 1m, null, value, null);
+        var line = CreateLine(P(1), DocumentType.Receipt, 1m, null, value, null);
 
         Assert.Equal(value, line.UnitCost);
     }
@@ -37,7 +37,7 @@ public class MoneyAmountTests
     [Fact]
     public void AnIssueLine_IgnoresTheCostItWasGiven_SoItNeverFailsOnIt()
     {
-        var line = StockDocumentLine.Create(P(1), DocumentType.Issue, 1m, null, null, null);
+        var line = CreateLine(P(1), DocumentType.Issue, 1m, null, null, null);
 
         Assert.Equal(0m, line.UnitCost);
     }
@@ -50,7 +50,7 @@ public class MoneyAmountTests
     [InlineData("1000", "4.99", "4990.00")]
     public void ALineAmount_IsTheBaseQuantityTimesTheCost_RoundedToACent(string qty, string cost, string expected)
     {
-        var line = StockDocumentLine.Create(P(1), DocumentType.Receipt, decimal.Parse(qty, System.Globalization.CultureInfo.InvariantCulture), null,
+        var line = CreateLine(P(1), DocumentType.Receipt, decimal.Parse(qty, System.Globalization.CultureInfo.InvariantCulture), null,
             decimal.Parse(cost, System.Globalization.CultureInfo.InvariantCulture), null);
 
         Assert.Equal(decimal.Parse(expected, System.Globalization.CultureInfo.InvariantCulture), line.Amount);
@@ -120,7 +120,7 @@ public class MoneyAmountTests
     {
         var product = NewProduct(cartonFactor: factor);
 
-        var line = StockDocumentLine.Create(product, DocumentType.Receipt, D(cartons), CartonId, D(cost), null);
+        var line = CreateLine(product, DocumentType.Receipt, D(cartons), CartonId, D(cost), null);
 
         Assert.Equal(D(expected), line.Amount);
         Assert.Equal(D(cost), line.EnteredUnitCost);          // read back as typed: saving the draft again does not re-price it
@@ -135,7 +135,7 @@ public class MoneyAmountTests
     [InlineData("0.4999", "0.01", "0.00")]
     public void AFourDecimalQuantityTimesACost_IsRoundedOnceToACent(string qty, string cost, string expected)
     {
-        var line = StockDocumentLine.Create(P(1), DocumentType.Receipt, D(qty), null, D(cost), null);
+        var line = CreateLine(P(1), DocumentType.Receipt, D(qty), null, D(cost), null);
 
         Assert.Equal(D(expected), line.Amount);
     }
@@ -145,7 +145,7 @@ public class MoneyAmountTests
     {
         var product = NewProduct(cartonFactor: 1000);
 
-        var line = StockDocumentLine.Create(product, DocumentType.Receipt, 1m, CartonId, 3.00m, null);
+        var line = CreateLine(product, DocumentType.Receipt, 1m, CartonId, 3.00m, null);
 
         Assert.Equal(0.003m, line.UnitCost);                    // per base unit: a unit price, shown with 4 decimals as 0.0030
         Assert.Equal(0.0030m, Money.RoundUnitPrice(line.UnitCost));
@@ -157,7 +157,7 @@ public class MoneyAmountTests
     public void ALineValuedAtTheAverage_TakesItsAmountFromTheBaseQuantity_AndShowsTheCostPerEnteredUnit()
     {
         var product = NewProduct(cartonFactor: 12);
-        var line = StockDocumentLine.Create(product, DocumentType.Issue, 2m, CartonId, null, null); // 2 cartons = 24 pieces
+        var line = CreateLine(product, DocumentType.Issue, 2m, CartonId, null, null); // 2 cartons = 24 pieces
         var doc = NewIssue(2, (product, 1m));
         doc.ReplaceLines([line]);
 
@@ -171,7 +171,7 @@ public class MoneyAmountTests
     [Fact]
     public void ALineAboveTheLargestAmount_IsADomainError_NotADatabaseOverflow()
     {
-        var ex = Assert.Throws<DomainException>(() => StockDocumentLine.Create(P(1), DocumentType.Receipt, 1_000_000_000m, null, 1_000_000m, null)); // 1e15
+        var ex = Assert.Throws<DomainException>(() => CreateLine(P(1), DocumentType.Receipt, 1_000_000_000m, null, 1_000_000m, null)); // 1e15
 
         Assert.Equal(Messages.LineAmountTooLarge, ex.Message);
     }
@@ -179,7 +179,7 @@ public class MoneyAmountTests
     [Fact]
     public void ALineAtTheAverage_IsCappedAtTheLargestAmount_NeverRefused_SoTheHiddenAverageIsNotRevealed()
     {
-        var line = StockDocumentLine.Create(P(1), DocumentType.Issue, 1_000_000_000m, null, null, null);
+        var line = CreateLine(P(1), DocumentType.Issue, 1_000_000_000m, null, null, null);
 
         line.EstimateIssueCost(12_000_000m);   // 1e9 x 12e6 = 1.2e16
 
@@ -191,15 +191,15 @@ public class MoneyAmountTests
     {
         var product = NewProduct(1, "SKU-1", cartonFactor: 1_000_000m);
 
-        var ex = Assert.Throws<DomainException>(() => StockDocumentLine.Create(product, DocumentType.Receipt, 1_000_000_000m, CartonId, 1m, null)); // 1e15 base units
+        var ex = Assert.Throws<DomainException>(() => CreateLine(product, DocumentType.Receipt, 1_000_000_000m, CartonId, 1m, null)); // 1e15 base units
 
         Assert.Equal(Messages.QtyTooLarge, ex.Message);
     }
 
     [Fact]
-    public void ASubCentCostOnAnIssue_IsNotJudged_BecauseItIsNotUsed()
+    public void AnIssue_TakesNoCostFromTheCostItIsGiven_BecauseItIsValuedAtTheAverage()
     {
-        var line = StockDocumentLine.Create(P(1), DocumentType.Issue, 1m, null, 1.234m, null);
+        var line = CreateLine(P(1), DocumentType.Issue, 1m, null, 1.23m, null);   // the sub-cent case is the line builder's: it builds no Money for a cost that is not used (MoneyPrecisionTests, through the API)
 
         Assert.Equal(0m, line.UnitCost);
         Assert.Equal(0m, line.EnteredUnitCost);

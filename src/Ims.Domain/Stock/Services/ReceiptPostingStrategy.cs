@@ -6,11 +6,11 @@ public sealed class ReceiptPostingStrategy : IPostingStrategy
 
     public void Post(StockDocumentLine line, StockBalance balance, PostingContext ctx)
     {
-        var averageBefore = balance.AvgCost;
+        var averageBefore = balance.Average;
         var previousLine = balance.LastReceiptLineId;
         balance.Receive(line.BaseQuantity, line.CostPerBaseUnit, line.Id);
         // Remember what this line did to the average and which stock-in came before it, so reversing the receipt can put the average back (StockBalance.Unreceive).
-        line.RecordAverageChange(averageBefore, balance.AvgCost, previousLine);
+        line.RecordAverageChange(averageBefore, balance.Average, previousLine);
         ctx.AddEntry(line, line.BaseQuantity, balance.OnHand, line.CostPerBaseUnit, LedgerReason.Receipt);
     }
 

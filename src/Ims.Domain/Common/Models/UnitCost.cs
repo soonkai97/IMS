@@ -38,6 +38,13 @@ public readonly record struct UnitCost : IValueObject, IComparable<UnitCost>
     }
 
     /// <summary>
+    /// The cost a column holds, as it is: the value AND the scale, and never a refusal (the way <see cref="ConversionFactor.FromStored"/> and <see cref="DocumentNumber.FromStored"/> read theirs). The column
+    /// <c>decimal(22,10)</c> is wider than <see cref="Limits.MaxCostPerBaseUnit"/>, so a legacy row may hold a cost <see cref="Of"/> refuses; a line that carries it must still load and be read (a return of it is drafted
+    /// at that cost, the amount capped). Use <see cref="Of"/> for a cost that is being entered or computed.
+    /// </summary>
+    public static UnitCost FromStored(decimal stored) => new(stored);
+
+    /// <summary>
     /// The cost per base unit of a cost entered per unit: <c>enteredCostPerUnit x enteredQty / baseQty</c>, so the value of the line is the same in either unit (3 cartons at 120.00 are 36 pieces at 10.00). The quantities
     /// are plain numbers because an entered quantity has any scale; the caller has seen that the base quantity is above zero.
     /// </summary>
