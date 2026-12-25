@@ -61,7 +61,7 @@ public class StockDocumentStatementPinTests
         Assert.Equal(DocumentExpected, ModelFacts.Statement(query));
     }
 
-    private const string ListExpected = """
+    private static readonly string ListExpected = """
         DECLARE @p int;
         DECLARE @p int;
         DECLARE @p int;
@@ -113,9 +113,9 @@ public class StockDocumentStatementPinTests
             WHERE [u1].[REC_DELETED] = CAST(0 AS bit)
         ) AS [u2] ON [s0].[SubmittedBy] = [u2].[Id]
         ORDER BY [s0].[Id] DESC
-        """;
+        """.ReplaceLineEndings("\n");
 
-    private const string CountExpected = """
+    private static readonly string CountExpected = """
         DECLARE @p int;
         DECLARE @p int;
         DECLARE @p int;
@@ -127,9 +127,9 @@ public class StockDocumentStatementPinTests
         SELECT [s].[Id], [s].[ApprovedAt], [s].[ApprovedBy], [s].[CancelReason], [s].[CreatedAt], [s].[CreatedBy], [s].[IsLarge], [s].[NegativeStockOverrideReason], [s].[No], [s].[PartnerId], [s].[PostedAt], [s].[PostedBy], [s].[PublicId], [s].[PurchaseOrderId], [s].[Purpose], [s].[REC_CREDATE], [s].[REC_CREATOR], [s].[REC_DELETED], [s].[REC_REVDATE], [s].[REC_REVISOR], [s].[RejectedAt], [s].[RejectedBy], [s].[RejectionReason], [s].[Remark], [s].[RequiresApproval], [s].[RequiresOverride], [s].[ReturnOfDocumentId], [s].[ReversalReason], [s].[ReversedAt], [s].[ReversedBy], [s].[ReversesDocumentId], [s].[ROW_VERSION], [s].[SalesOrderId], [s].[Status], [s].[SubmittedAt], [s].[SubmittedBy], [s].[Type], [s].[WarehouseId]
         FROM [StockDocument] AS [s]
         WHERE [s].[REC_DELETED] = CAST(0 AS bit) AND [s].[Type] = @p AND [s].[Status] = @p AND [s].[WarehouseId] = @p AND (LOWER([s].[No]) COLLATE Latin1_General_100_BIN2 LIKE @p ESCAPE N'\' OR ([s].[Remark] IS NOT NULL AND LOWER([s].[Remark]) COLLATE Latin1_General_100_BIN2 LIKE @p ESCAPE N'\') OR ([s].[PartnerId] IS NOT NULL AND [s].[PartnerId] IN (@p, @p)))
-        """;
+        """.ReplaceLineEndings("\n");
 
-    private const string DocumentExpected = """
+    private static readonly string DocumentExpected = """
         DECLARE @p uniqueIdentifier;
 
         SELECT [s].[PublicId], [s].[Type], [s].[No], [s].[Status], [w0].[PublicId], [w0].[Name], [p0].[PublicId], [p0].[Name], [s].[Purpose], [s].[Remark], [s].[RequiresApproval], [s].[RequiresOverride], [s].[IsLarge], CASE
@@ -233,5 +233,5 @@ public class StockDocumentStatementPinTests
         ) AS [s8] ON [s].[Id] = [s8].[DocumentId]
         WHERE [s].[REC_DELETED] = CAST(0 AS bit) AND [s].[PublicId] = @p
         ORDER BY [s].[Id], [w0].[Id], [p0].[Id], [u0].[Id], [u2].[Id], [u4].[Id], [u6].[Id], [u8].[Id], [u10].[Id], [p2].[Id], [s1].[Id], [s3].[Id], [s8].[Id], [s8].[Id0]
-        """;
+        """.ReplaceLineEndings("\n");
 }
