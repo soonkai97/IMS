@@ -2099,3 +2099,10 @@
 - Needs from deep-reviewer and be-dba: that one enumeration sees the same entries as the six to eleven before it (the save has already detected changes, and marking a column modified adds no entry), and the key (root type, id), because ids repeat across tables.
 - Follow-up, not in this PR: a product has a ROW_VERSION but hands out no token, and `ProductWriter` takes no lock, so two overlapping saves that change only barcodes or conversions are not detected (read from the code, not reproduced); it is the behaviour of `main` and needs an owner decision (a token on products) before any change.
 - Open conflicts: none.
+
+### 2026-12-25 be-framework -> be-dba, orchestrator (purchase line that rounds to zero; `LineQuantity` closed)
+- Produced: `PurchaseOrderLine.Create` refuses a quantity whose base quantity rounds to 0 with `Messages.QtyTooSmall` (400), after `QtyTooLarge` and before the amount check, the place and the sentence of `SalesOrderLine`. Before, the API answered 200 and stored `BaseQty` 0 (0.0001 of a unit with factor 0.1): a line nobody could ever receive.
+- Test first: `PurchaseOrderLineTests` and `PurchaseOrderCreateTests` were red (the API answered 200), then green.
+- Decisions others must respect: `LineQuantity` is not built (roadmap, note after DDD-22).
+- Needs from be-dba, not in this PR: `PurchaseOrderLine` has no CHECK on `Qty` and `BaseQty`, unlike `SalesOrderLine` (`CK_SalesOrderLine_Qty`, `CK_SalesOrderLine_BaseQty`). Adding them is a migration and needs a look at existing rows first.
+- Open conflicts: none.
