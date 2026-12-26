@@ -13,4 +13,6 @@ public static class SqlErrors
     /// <summary>Connection-level failures where retrying later is the right answer (network, login, resource limits, failover).</summary>
     public static readonly HashSet<int> Unavailable = [-1, 53, 233, 4060, 10053, 10054, 10060, 10928, 10929, 40197, 40501, 40613, 49918, 49919, 49920];
     public const int LockTimeout = 1222;
+    /// <summary>Raised by SqlClient itself, not by the server; a command cancelled through its token ("Operation cancelled by user") is one.</summary>
+    public const int ClientSide = 0;
 }

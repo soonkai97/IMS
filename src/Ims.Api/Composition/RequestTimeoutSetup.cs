@@ -40,6 +40,7 @@ public static class RequestTimeoutSetup
             Detail = Messages.RequestTimedOut
         };
         pd.Extensions[ProblemExtensions.CorrelationId] = ctx.TraceIdentifier;
-        await ctx.Response.WriteAsJsonAsync(pd, ctx.RequestAborted);
+        // Not RequestAborted: here it is still the token the timeout has just cancelled, so the write would fail and the answer would lose its 504.
+        await ctx.Response.WriteAsJsonAsync(pd, CancellationToken.None);
     }
 }

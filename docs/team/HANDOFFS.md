@@ -2122,3 +2122,9 @@
 - Decisions others must respect: `receivedBaseQty` and `remainingBaseQty` are for display; no decision compares them. No migration and no contract change (two descriptions in the OpenAPI document). An order the old rule left Approved with nothing to receive is not closed by itself: close it short.
 - Not changed: the reorder suggestion still sums base quantities on order, so a line received in full can count as 0.0001 on order while its order is open.
 - Open conflicts: none.
+
+### 2026-12-26 orchestrator -> be-architect, security-engineer (cancelled and timed-out requests are not crashes)
+- Produced: `CancelledCallMiddleware` turns the `SqlException` of a command cancelled through the request's token into an `OperationCanceledException`. A caller who leaves is a 499 without an error line (it was a 500 with a stack, 13 in one end-to-end run). A request that hits the request timeout while its SQL runs is the 504 `RequestTimeoutSetup` promises (it was a 500); the 504 body is no longer written with the token that was just cancelled.
+- Test first: `CancelledRequestTests` were red (500 twice), then green. The guard was green from the start and must stay so: a real failure is still an error in the log when the caller has left. `CancelledCallMiddlewareTests` use the exceptions of a real server.
+- Decisions others must respect: (1) a cancelled call needs both the cancelled token and a failure with only client-side error numbers; never widen it to "the caller left". (2) The middleware runs twice on purpose: inside the request timeouts, and outside authentication and the module gate. (3) A new `IExceptionMapper` says which of its failures are cancelled calls.
+- Open conflicts: none.
