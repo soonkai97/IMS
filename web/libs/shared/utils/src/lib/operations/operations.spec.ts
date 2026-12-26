@@ -155,6 +155,23 @@ describe('QueryLoader', () => {
     expect(fetch).toHaveBeenLastCalledWith('b', undefined);
   });
 
+  it('says which query the kept result answers, until the new answer is in', () => {
+    const answers: Record<string, Subject<string>> = { a: new Subject(), b: new Subject() };
+    const loader = create<string>(query => answers[query]);
+    expect(loader.$loadedQuery()).toBeUndefined();
+
+    loader.load('a');
+    answers['a'].next('result of a');
+    loader.load('b');
+    expect([loader.$data(), loader.$loadedQuery()]).toEqual(['result of a', 'a']);
+
+    answers['b'].next('result of b');
+    expect([loader.$data(), loader.$loadedQuery()]).toEqual(['result of b', 'b']);
+
+    loader.reset();
+    expect(loader.$loadedQuery()).toBeUndefined();
+  });
+
   it('latest wins: a slow earlier request never overwrites a newer one', () => {
     const slow = new Subject<string>();
     const fast = new Subject<string>();

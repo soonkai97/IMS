@@ -9,7 +9,7 @@
   <app-empty-state icon="file" [message]="'notFound.body' | t" />
 } @else {
   <app-card [heading]="'stock.byWarehouse' | t">
-    @if ($stockRows().length === 0) {
+    @if ($hasNoStock()) {
       <p class="product-stock-page-muted">{{ 'stock.productEmpty' | t }}</p>
     }
     <ul class="product-stock-page-list">

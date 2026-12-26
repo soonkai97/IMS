@@ -60,9 +60,24 @@ export class ProductStockPageComponent implements OnInit {
     pageSize: this.pageState.$pageSize()
   }));
 
-  $product = this.products.detail.$data;
-  $stockRows = computed(() => this.store.productStock.$data()?.items ?? []);
-  $ledger = this.store.ledger.$data;
+  // The stores outlive this page: what they hold of another product (or the movements of a document) is not this product's.
+  $product = computed(() => {
+    const product = this.products.detail.$data();
+    return product?.id === this.$id() ? product : undefined;
+  });
+  private readonly $stock = computed(() =>
+    this.store.productStock.$loadedQuery() === this.$id()
+      ? this.store.productStock.$data()
+      : undefined
+  );
+  $stockRows = computed(() => this.$stock()?.items ?? []);
+  /** Only an answer says there is no stock, not a call that still runs or failed. */
+  $hasNoStock = computed(() => this.$stock()?.items.length === 0);
+  $ledger = computed(() =>
+    this.store.ledger.$loadedQuery()?.productId === this.$id()
+      ? this.store.ledger.$data()
+      : undefined
+  );
   $isLoading = this.store.ledger.$isLoading;
   $failed = this.store.ledger.$isFailed;
   $columns = computed<readonly TableColumn<LedgerRow>[]>(() => [

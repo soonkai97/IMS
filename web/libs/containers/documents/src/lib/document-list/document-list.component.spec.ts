@@ -47,6 +47,8 @@ describe('DocumentListPageComponent Mine / All', () => {
   const mineFirst = signal(true);
   const granted = new Set<string>();
   const load = jest.fn<void, [DocumentQuery]>();
+  const $loadedQuery = signal<Pick<DocumentQuery, 'type'> | undefined>(undefined);
+  const $isLoading = signal(false);
   const createComponent = createComponentFactory({
     component: DocumentListPageComponent,
     detectChanges: false,
@@ -70,7 +72,8 @@ describe('DocumentListPageComponent Mine / All', () => {
               pageSize: 25,
               total: 1
             } as PagedResultOfDocumentListItem),
-            $isLoading: signal(false),
+            $loadedQuery,
+            $isLoading,
             $isFailed: signal(false),
             load,
             reload: jest.fn()
@@ -95,6 +98,8 @@ describe('DocumentListPageComponent Mine / All', () => {
   beforeEach(() => {
     localStorage.clear();
     load.mockClear();
+    $loadedQuery.set({ type: DocumentType.Issue });
+    $isLoading.set(false);
     granted.clear();
     granted.add(PERMISSION.DocumentCreate);
   });
@@ -129,6 +134,25 @@ describe('DocumentListPageComponent Mine / All', () => {
       await render();
 
       expect(headers()).toContain('Amount (RM)');
+    });
+  });
+
+  describe('while the list of this page is on its way', () => {
+    it('shows no row of the other list: receipts are not issues', async () => {
+      $loadedQuery.set({ type: DocumentType.Receipt });
+      $isLoading.set(true);
+      await render();
+
+      expect(spectator.query('h1')).toHaveText('Issues');
+      expect(spectator.element).not.toHaveText('ISS-1');
+      expect(spectator.query('app-pager')).toBeNull();
+    });
+
+    it('keeps its own rows, so Back returns to the same place and a filter does not blank the list', async () => {
+      $isLoading.set(true);
+      await render();
+
+      expect(spectator.element).toHaveText('ISS-1');
     });
   });
 

@@ -684,7 +684,13 @@ export class DocumentEditorPageComponent implements OnInit, HasUnsavedChanges {
     ];
     return events.filter(isDefined);
   });
-  readonly $ledgerRows = computed(() => this.stock.ledger.$data()?.items ?? []);
+  /** The loader is shared with every other document and the product stock page: only the movements of this one are shown. */
+  readonly $ledgerRows = computed(() => {
+    const documentId = this.$documentId();
+    const isOwn =
+      documentId !== undefined && this.stock.ledger.$loadedQuery()?.sourceDocId === documentId;
+    return isOwn ? (this.stock.ledger.$data()?.items ?? []) : [];
+  });
   readonly $ledgerLoading = this.stock.ledger.$isLoading;
   readonly $ledgerColumns = computed<readonly TableColumn<LedgerRow>[]>(() => [
     {
