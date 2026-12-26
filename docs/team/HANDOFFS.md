@@ -2128,3 +2128,10 @@
 - Test first: `CancelledRequestTests` were red (500 twice), then green. The guard was green from the start and must stay so: a real failure is still an error in the log when the caller has left. `CancelledCallMiddlewareTests` use the exceptions of a real server.
 - Decisions others must respect: (1) a cancelled call needs both the cancelled token and a failure with only client-side error numbers; never widen it to "the caller left". (2) The middleware runs twice on purpose: inside the request timeouts, and outside authentication and the module gate. (3) A new `IExceptionMapper` says which of its failures are cancelled calls.
 - Open conflicts: none.
+
+### 2026-12-26 orchestrator -> fe-architect (web: a page shows only its own rows while it loads)
+- Produced: `QueryLoader.$loadedQuery` says which query `$data` answers. The receipts and issues list, the product stock page and the movements tab of a document show the kept data only when it is about their own subject. Before, on a slow connection, receipts stood under the title Issues, one product's stock under the next, and the movements of another document in the tab.
+- Also: "No stock for this product" is only said when an answer says so, not while the call runs or after it failed.
+- Test first: the specs of the four files were red, then green; `e2e/tests/19-own-rows.spec.ts` slows the calls down in a real browser.
+- Decisions others must respect: a loader that serves several subjects checks `$loadedQuery`; it does not `reset()` on opening, because the kept rows are what lets Back return to the same place in a long list.
+- Open conflicts: none.

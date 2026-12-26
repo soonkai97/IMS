@@ -164,6 +164,9 @@ describe('DocumentEditorPageComponent', () => {
   const startOperation = signal<ApiOperation>(IDLE_OPERATION);
   const startRun = jest.fn();
   const startReset = jest.fn(() => startOperation.set(IDLE_OPERATION));
+  /** The movements loader, which the product stock page and every document share. */
+  const ledgerData = signal<unknown>(undefined);
+  const ledgerOf = signal<{ sourceDocId?: string; productId?: string } | undefined>(undefined);
   const lookup = jest.fn();
   const granted = new Set<string>([PERMISSION.StockRead]);
   /** The signed-in user and the session-expiry signal of the AuthService. */
@@ -290,7 +293,12 @@ describe('DocumentEditorPageComponent', () => {
       {
         provide: StockStore,
         useValue: {
-          ledger: { $data: signal(undefined), $isLoading: signal(false), load: jest.fn() },
+          ledger: {
+            $data: ledgerData,
+            $loadedQuery: ledgerOf,
+            $isLoading: signal(false),
+            load: jest.fn()
+          },
           summary: { load: jest.fn() }
         }
       },
@@ -363,6 +371,8 @@ describe('DocumentEditorPageComponent', () => {
     orderData.set(undefined);
     salesData.set(undefined);
     originalData.set(undefined);
+    ledgerData.set(undefined);
+    ledgerOf.set(undefined);
     modulesOn.clear();
     modulesOn.add('returns');
     originalLoad.mockClear();
@@ -410,6 +420,21 @@ describe('DocumentEditorPageComponent', () => {
     expect(calls['approve']).toEqual([
       { id: guid(2), concurrencyToken: 'AAAA', negativeStockOverrideReason: 'Customer pre-paid' }
     ]);
+  });
+
+  it('the movements tab shows the movements of this document only, not those the loader still holds of another', async () => {
+    const posted = document({ status: DocumentStatus.Posted, allowedActions: [] });
+    ledgerData.set({ items: [{ sku: 'MOVED-1', productName: 'Moved widget', qtyDelta: -2 }] });
+    ledgerOf.set({ sourceDocId: guid(77) });
+    await open(posted);
+    spectator.component.$tab.set('ledger');
+    spectator.detectChanges();
+    expect(spectator.component.$isLedgerTab()).toBe(true);
+    expect(text()).not.toContain('MOVED-1');
+
+    ledgerOf.set({ sourceDocId: posted.id });
+    spectator.detectChanges();
+    expect(text()).toContain('MOVED-1');
   });
 
   it('approving an ordinary document asks for no reason and sends none', async () => {

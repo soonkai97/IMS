@@ -81,7 +81,7 @@ describe('ProductStockPageComponent follows the URL', () => {
   });
 
   describe('what the store still holds', () => {
-    const NO_STOCK = 'No stock';
+    const NO_STOCK = 'No stock for this product';
 
     function hold(productId: string): void {
       $product.set({ id: productId, name: 'Blue paint', sku: 'BLUE-1' });

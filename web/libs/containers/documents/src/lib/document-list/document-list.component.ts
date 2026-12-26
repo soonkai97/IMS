@@ -150,7 +150,13 @@ export class DocumentListPageComponent implements OnInit {
   // The sentence under To: no request is sent for a reversed range (the API would answer 400), and no old rows stay.
   $rangeInvalid = computed(() => isDateRangeInvalid(this.$from(), this.$to()));
   $toError = computed(() => (this.$rangeInvalid() ? this.i18n.t('filter.rangeInvalid') : null));
-  $page = computed(() => (this.$rangeInvalid() ? undefined : this.store.list.$data()));
+  /** Receipts and issues share the loader: rows of the other list are not this page's, its own stay while they are read again. */
+  private readonly $isOwnList = computed(
+    () => this.store.list.$loadedQuery()?.type === this.$type()
+  );
+  $page = computed(() =>
+    this.$rangeInvalid() || !this.$isOwnList() ? undefined : this.store.list.$data()
+  );
   $isLoading = computed(() => !this.$rangeInvalid() && this.store.list.$isLoading());
   $failed = computed(() => !this.$rangeInvalid() && this.store.list.$isFailed());
   $isIssue = computed(() => this.$type() === DocumentType.Issue);
