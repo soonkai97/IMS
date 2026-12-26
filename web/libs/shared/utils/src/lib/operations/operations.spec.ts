@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, Subject, firstValueFrom, of, throwError, toArray } from 'rxjs';
 import { API_STATUS, ApiError } from '@ims/models';
 import { ApiCommand } from './api-command';
+import { KeptDataService } from './kept-data.service';
 import { QueryLoader } from './query-loader';
 
 const API_ERROR: ApiError = {
@@ -170,6 +171,37 @@ describe('QueryLoader', () => {
 
     loader.reset();
     expect(loader.$loadedQuery()).toBeUndefined();
+  });
+
+  it('reset cancels the request on its way: its answer does not fill the loader again', () => {
+    const answer = new Subject<string>();
+    const loader = create<string>(() => answer);
+
+    loader.load('a');
+    loader.reset();
+    expect(answer.observed).toBe(false);
+    answer.next('late');
+
+    expect(loader.$data()).toBeUndefined();
+    expect(loader.$isLoading()).toBe(false);
+  });
+
+  it('forgets everything when the kept data is dropped (another user), and loads again after', () => {
+    const answers: Record<string, Subject<string>> = { a: new Subject(), b: new Subject() };
+    const loader = create<string>(query => answers[query]);
+    loader.load('a');
+    answers['a'].next('rows of the first user');
+    loader.load('b');
+
+    TestBed.inject(KeptDataService).drop();
+    answers['b'].next('a late answer for the first user');
+    expect(loader.$data()).toBeUndefined();
+    expect(loader.$loadedQuery()).toBeUndefined();
+    expect(loader.$isLoading()).toBe(false);
+
+    loader.load('a');
+    answers['a'].next('rows of the next user');
+    expect(loader.$data()).toBe('rows of the next user');
   });
 
   it('latest wins: a slow earlier request never overwrites a newer one', () => {

@@ -19,7 +19,7 @@ import {
 } from 'rxjs';
 import { AuthResult, ChangePasswordRequest, LoginRequest, UserInfo } from '@ims/api';
 import { HTTP_STATUS, isApiError } from '@ims/models';
-import { ApiCommand } from '@ims/utils';
+import { ApiCommand, KeptDataService } from '@ims/utils';
 import {
   LOGIN_ROUTE,
   REFRESH_RETRY,
@@ -79,12 +79,15 @@ function retryDelayMs(error: unknown, attempt: number): number {
  *  - When the session expires, screens that hold unsent work keep it first (sessionExpiring$, SessionDraftService) and the guard that
  *    asks "Discard changes?" stands aside ($sessionExpired): the user is told the session ended, not asked about a page they cannot
  *    save any more. An explicit sign-out removes every kept draft; a sign-in removes those of other users.
+ *  - What the stores keep between pages is dropped when the sign-in page has opened (not before: the screen that closes still reads it)
+ *    and again at the next sign-in, before the new user is known, so nobody sees the rows of the user before.
  *  - Logout, a session end and a new sign-in cancel a pending retry and discard the result of a refresh already sent.
  */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly store = inject(AuthStore);
   private readonly router = inject(Router);
+  private readonly keptData = inject(KeptDataService);
 
   private accessToken: string | undefined;
   private refreshInFlight: Observable<AuthResult> | undefined;
@@ -112,6 +115,7 @@ export class AuthService {
     this.store.login.call(credentials).pipe(
       tap(result => {
         this.sessionChanged.next();
+        this.keptData.drop();
         this.acceptTokens(result);
       }),
       switchMap(() => this.store.me.call({ inline: false })),
@@ -209,7 +213,12 @@ export class AuthService {
         [SESSION_REASON_PARAM]: draftKept ? SESSION_EXPIRED_KEPT_REASON : SESSION_EXPIRED_REASON
       };
     }
-    void this.router.navigate([LOGIN_ROUTE], { queryParams });
+    void this.router.navigate([LOGIN_ROUTE], { queryParams }).then(() => {
+      // Someone who has signed in meanwhile dropped it already, and what is there now is theirs.
+      if (this.$currentUser() === undefined) {
+        this.keptData.drop();
+      }
+    });
   }
 
   private refreshSession(endSessionOnFailure: boolean): Observable<AuthResult> {
