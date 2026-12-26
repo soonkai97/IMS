@@ -4,7 +4,7 @@ namespace Ims.Domain.Tests.Purchasing;
 
 /// <summary>
 /// DDD-17: the twin of <c>SalesOrderDeliveryCloseTests</c>. The order decides that a receipt brings in its last quantity and closes (plan D5), from facts the caller reads under the order's lock. The comparison is in
-/// BASE units, the unit the ledger uses (<see cref="PurchaseOrderQuantities"/>, PL2.5); the aggregate raises <see cref="PurchaseOrderClosed"/> exactly when the order is done.
+/// the ORDER LINE'S OWN unit (<see cref="PurchaseOrderQuantities"/>); the aggregate raises <see cref="PurchaseOrderClosed"/> exactly when the order is done.
 /// </summary>
 public class PurchaseOrderReceiptCloseTests
 {
@@ -61,15 +61,16 @@ public class PurchaseOrderReceiptCloseTests
         Assert.Equal(PurchaseOrderStatus.Closed, order.Status);
     }
 
-    [Fact]
-    public void The_remainder_is_measured_in_base_units_not_in_the_unit_of_the_line()
+    [Theory]
+    [InlineData("10", "9.9999", true)]   // all received, a rounding step short in base units
+    [InlineData("9.5", "10", false)]     // half a unit to come, whatever the base figure says
+    public void The_remainder_is_measured_in_the_unit_of_the_line_not_in_base_units(string qty, string baseQty, bool done)
     {
         var order = Approved(10m);
 
-        // 10 ordered, 9.5 received in the unit of the line but all 10 in base units (a rounding step): the base figure decides.
-        var closed = order.CloseIfFullyReceived(new Dictionary<int, ReceivedQuantity> { [1] = new(9.5m, 10m) }, [], Poster, Receipt, Now);
+        var closed = order.CloseIfFullyReceived(new Dictionary<int, ReceivedQuantity> { [1] = new(decimal.Parse(qty), decimal.Parse(baseQty)) }, [], Poster, Receipt, Now);
 
-        Assert.True(closed);
+        Assert.Equal(done, closed);
     }
 
     [Theory]

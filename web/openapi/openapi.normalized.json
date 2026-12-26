@@ -8505,12 +8505,12 @@
           },
           "receivedBaseQty": {
             "type": "number",
-            "description": "`receivedQty` in base units: the unit the ledger and the over-receipt check use.",
+            "description": "`receivedQty` in base units: the unit the ledger uses. For display; the over-receipt check uses `receivedQty`.",
             "format": "double"
           },
           "remainingBaseQty": {
             "type": "number",
-            "description": "`remainingQty` in base units.",
+            "description": "What is still to receive in base units, for display: it can differ from `remainingQty` by a rounding step.",
             "format": "double"
           }
         },

@@ -247,7 +247,7 @@ public sealed class PurchaseOrder : AggregateRoot
 
     /// <summary>
     /// Called by posting for a receipt created from this order, in its transaction and under the order's lock: when the Posted receipts (<paramref name="received"/>) and this one (<paramref name="thisReceipt"/>)
-    /// leave nothing to receive, in base units, closes the order as received (<see cref="CloseReceived"/>, which raises <see cref="PurchaseOrderClosed"/>) and returns true; otherwise changes and raises nothing and
+    /// leave nothing to receive, in each line's own unit, closes the order as received (<see cref="CloseReceived"/>, which raises <see cref="PurchaseOrderClosed"/>) and returns true; otherwise changes and raises nothing and
     /// returns false. An order that is not Approved refuses, as <see cref="CloseReceived"/> does.
     /// </summary>
     public bool CloseIfFullyReceived(IReadOnlyDictionary<int, ReceivedQuantity> received, IReadOnlyCollection<ReceiptQuantity> thisReceipt, int userId, string receiptNo, DateTime utcNow)
