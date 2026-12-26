@@ -22,7 +22,7 @@ public sealed class CreateReceiptFromPurchaseOrderHandler(IReadRepository<Purcha
 
             // What is left to receive of each line, in the order's own unit: the quantity of the order less what Posted receipts brought in. A line with nothing left is not copied.
             var received = await receiving.ReceivedAsync(order.Id, ct);
-            var open = order.Lines.Where(l => PurchaseOrderQuantities.RemainingBase(l, received.GetValueOrDefault(l.LineNo)) > 0).OrderBy(l => l.LineNo).ToList();
+            var open = order.Lines.Where(l => PurchaseOrderQuantities.RemainingQty(l, received.GetValueOrDefault(l.LineNo)) > 0).OrderBy(l => l.LineNo).ToList();
             if (open.Count == 0) throw new ConflictException(Messages.PurchaseOrderNothingToReceive(order.No));
 
             // The receipt takes the order's price whoever creates it: Warehouse staff never see it (the response hides it), but the stock is valued at it (plan D6).

@@ -16,11 +16,11 @@ public sealed record PurchaseOrderLineDto(int LineNo, Guid ProductId, string Sku
     [Required]
     public decimal RemainingQty { get; init; }
 
-    /// <summary><c>receivedQty</c> in base units: the unit the ledger and the over-receipt check use.</summary>
+    /// <summary><c>receivedQty</c> in base units: the unit the ledger uses. For display; the over-receipt check uses <c>receivedQty</c>.</summary>
     [Required]
     public decimal ReceivedBaseQty { get; init; }
 
-    /// <summary><c>remainingQty</c> in base units.</summary>
+    /// <summary>What is still to receive in base units, for display: it can differ from <c>remainingQty</c> by a rounding step.</summary>
     [Required]
     public decimal RemainingBaseQty { get; init; }
 }

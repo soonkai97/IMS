@@ -2114,3 +2114,11 @@
 - Decisions others must respect: (1) list rows and the lookup carry the token as well: they share `ProductDto`, it costs no query, and an empty token would be a trap. (2) `UpdateProductHandler` saves inside `IUnitOfWork.ExecuteAsync`, so the loser of a race is run again and refused as stale. (3) The import needs no token and still adds barcodes to what is stored. (4) The product page announces its own 409s: a stale copy is the banner, a taken SKU or barcode stays the toast it was, because the interceptor raises none for a call with `If-Match`. (5) Any API client that saves a product must send the token.
 - Needs from deep-reviewer: the points above, and the race test (it holds the product row until both saves wait for it).
 - Open conflicts: none.
+
+### 2026-12-26 orchestrator -> be-system-designer, integration-test-engineer (purchase orders: receiving is judged in the order line's own unit)
+- Produced: closes the "base remainder" ticket of the DDD-22 review round. `PurchaseOrderQuantities` compares the entered quantity in the order line's unit, as `SalesOrderQuantities` does, and `RemainingBase` is gone. A base quantity is a rounded product, so it was wrong both ways: factor 0.333333, 3 ordered, three receipts of 1 left 0.0001 base, so the order never closed and no receipt could be drafted, not even for its other lines; factor 0.666667 refused the last receipt as over although exactly 1 remained.
+- Safe because `DocumentLineBuilder.OrderLineProblem` already refuses a receipt line in another unit than its order line.
+- Test first: `PurchaseOrderQuantitiesTests`, `PurchaseOrderReceiptCloseTests`, `PostLinkedReceiptTests`, `ReceiptFromPurchaseOrderTests` were red, then green.
+- Decisions others must respect: `receivedBaseQty` and `remainingBaseQty` are for display; no decision compares them. No migration and no contract change (two descriptions in the OpenAPI document). An order the old rule left Approved with nothing to receive is not closed by itself: close it short.
+- Not changed: the reorder suggestion still sums base quantities on order, so a line received in full can count as 0.0001 on order while its order is open.
+- Open conflicts: none.

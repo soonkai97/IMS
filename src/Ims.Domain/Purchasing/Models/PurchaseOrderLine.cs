@@ -18,7 +18,7 @@ public sealed class PurchaseOrderLine : Entity
     public decimal Qty { get; private set; }
     public int UomId { get; private set; }
 
-    /// <summary>Quantity converted to the product's base unit. Received quantities are summed in it.</summary>
+    /// <summary>Quantity converted to the product's base unit. It is a rounded product, so what is left to receive is judged on <see cref="Qty"/>.</summary>
     public decimal BaseQty { get; private set; }
 
     /// <summary>The price per ENTERED unit, in money (2 decimals): what the buyer typed. 0.00 is allowed on a draft (a reorder draft starts there). A value object stored in the column it always had (<c>MoneyConverter</c>): no text shows the scale it was entered with (every read comes from the column, and the audit rows print the order total).</summary>

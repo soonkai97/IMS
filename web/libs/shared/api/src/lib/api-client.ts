@@ -7467,9 +7467,9 @@ export interface PurchaseOrderLineDto {
     receivedQty: number;
     /** What is still to receive of this line, in `uomCode`: `qty` minus `receivedQty`, never below zero. A receipt may not ask for more than this. */
     remainingQty: number;
-    /** `receivedQty` in base units: the unit the ledger and the over-receipt check use. */
+    /** `receivedQty` in base units: the unit the ledger uses. For display; the over-receipt check uses `receivedQty`. */
     receivedBaseQty: number;
-    /** `remainingQty` in base units. */
+    /** What is still to receive in base units, for display: it can differ from `remainingQty` by a rounding step. */
     remainingBaseQty: number;
 }
 
