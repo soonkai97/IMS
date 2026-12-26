@@ -5,6 +5,7 @@ import { createServiceFactory, mockProvider, SpectatorService } from '@ngneat/sp
 import { Subject, firstValueFrom, of, throwError } from 'rxjs';
 import { AuthClient, AuthResult, UserInfo } from '@ims/api';
 import { isHandledInline } from '@ims/core/http';
+import { KeptDataService } from '@ims/utils';
 import { LEGACY_REFRESH_TOKEN_STORAGE_KEY, REFRESH_RETRY } from '../constants/identity.const';
 import { AuthService } from './auth.service';
 import { SessionDraftService } from './session-draft.service';
@@ -60,6 +61,49 @@ describe('AuthService', () => {
     expect(spectator.service.token).toBe('a1');
     expect(spectator.service.$isAuthenticated()).toBe(true);
     expect(localStorage.length).toBe(0);
+  });
+
+  describe('data the stores keep (the next user must not see it)', () => {
+    /** Who was signed in, as the screens see it, each time the data was dropped. */
+    let dropped: string[];
+
+    beforeEach(() => {
+      dropped = [];
+      spectator
+        .inject(KeptDataService)
+        .dropped$.subscribe(() => dropped.push(spectator.service.$user()?.username ?? 'nobody'));
+      client().login.mockReturnValue(of(authResult('a1')));
+      client().me.mockReturnValue(of(USER));
+    });
+
+    it('is dropped at a sign-in, before the new user is known to any screen', async () => {
+      await firstValueFrom(spectator.service.login.run({ username: 'staff', password: 'x' }));
+
+      expect(dropped).toEqual(['nobody']);
+    });
+
+    it('is dropped at a sign-out once the sign-in page is open, not under the screen that is closing', async () => {
+      await firstValueFrom(spectator.service.login.run({ username: 'staff', password: 'x' }));
+      dropped.length = 0;
+      let opened: (value: boolean) => void = () => undefined;
+      router().navigate.mockReturnValue(new Promise<boolean>(resolve => (opened = resolve)));
+
+      spectator.service.endSession(false);
+      await Promise.resolve();
+      expect(dropped).toHaveLength(0);
+
+      opened(true);
+      await new Promise(resolve => setTimeout(resolve));
+      expect(dropped).toHaveLength(1);
+    });
+
+    it('stays through a token refresh: it is the same user', async () => {
+      client().refresh.mockReturnValue(of(authResult('a2')));
+
+      await firstValueFrom(spectator.service.refresh());
+
+      expect(dropped).toHaveLength(0);
+    });
   });
 
   it('login sends the credentials first, then reads the user; the sign-in banner shows the login answers, the user read has no marker', async () => {
