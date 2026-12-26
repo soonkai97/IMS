@@ -2,7 +2,7 @@ using static Ims.Domain.Tests.TestData;
 
 namespace Ims.Domain.Tests.Purchasing;
 
-/// <summary>PL2.4: the arithmetic of receiving against an order (plan D4, D10). Received is computed per ORDER LINE NUMBER, never per product, in base units, from what the caller says was posted.</summary>
+/// <summary>PL2.4: the arithmetic of receiving against an order (plan D4, D10). Received is computed per ORDER LINE NUMBER, never per product, in the order line's own unit, from what the caller says was posted.</summary>
 public class PurchaseOrderQuantitiesTests
 {
     private static PurchaseOrder Order(params (int Product, decimal Qty, int? Uom)[] lines)
@@ -64,10 +64,10 @@ public class PurchaseOrderQuantitiesTests
     }
 
     [Fact]
-    public void The_check_is_made_in_base_units_and_reports_in_the_ordered_unit()
+    public void The_check_is_made_in_the_order_lines_unit_so_a_rounding_step_in_base_units_refuses_nothing()
     {
         var order = Order((1, 2m, CartonId)); // 2 cartons = 24 pieces
-        var received = Posted((1, 1m, 12m)); // 1 carton posted
+        var received = Posted((1, 1m, 12.0001m)); // 1 carton posted, a rounding step over in base units
 
         Assert.Empty(PurchaseOrderQuantities.OverReceipts(order.Lines, received, [new ReceiptQuantity(1, 1m, 12m)]));
         var over = Assert.Single(PurchaseOrderQuantities.OverReceipts(order.Lines, received, [new ReceiptQuantity(1, 2m, 24m)]));

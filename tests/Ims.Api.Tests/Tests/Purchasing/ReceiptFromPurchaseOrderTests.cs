@@ -206,31 +206,48 @@ public class ReceiptFromPurchaseOrderTests(ApiFixture fixture) : IAsyncLifetime
         Assert.All(hidden.Lines, l => Assert.Null(l.PurchaseOrderLineNo));
     }
 
-    /// <summary>
-    /// A line whose quantity is all received but whose BASE quantity is not (three cartons of 0.333333 are 1.0000 piece, three receipts of one carton take 0.9999): the handler filters on the base quantity
-    /// (0.0001 left) and builds from the quantity in the order's unit (0 left). That remainder can never be drafted (an EXISTING fault, its own ticket); the answer is pinned so a change is seen, and the product
-    /// is still judged first (an inactive product is named, as the factory has always done).
-    /// </summary>
-    [Fact]
-    public async Task A_base_remainder_with_no_quantity_left_is_refused_with_the_quantity_sentence_and_an_inactive_product_is_named_first()
+    /// <summary>A carton of 0.333333 piece: three ordered are 1.0000 piece, three receipts of one take 0.9999. The rounding step that is left is not a quantity anybody can receive.</summary>
+    private async Task ReceivedByOneAsync(PurchaseOrderDto order, Guid product, Guid carton)
     {
-        var carton = (await _p.Admin.Units.CreateAsync(Unique.Code("CT"), "Carton")).Data<Application.Features.Catalog.UomDto>();
-        var product = await _p.NewProductAsync(customize: b => b.WithConversion(carton.Id, 0.333333m));
-        var order = await _p.ApprovedAsync((product.Id, 3m, 120m, carton.Id));
         for (var n = 0; n < 3; n++)
         {
             var draft = await _p.ReceiptFromAsync(order);
-            (await _p.Clerk.Documents.UpdateAsync(draft.Id, PurchasingScenario.Save(draft, PurchasingScenario.LineFor(product.Id, 1m, 1, uomId: carton.Id)), draft.ConcurrencyToken)).ShouldBeOk();
+            (await _p.Clerk.Documents.UpdateAsync(draft.Id, PurchasingScenario.Save(draft, PurchasingScenario.LineFor(product, 1m, 1, uomId: carton)), draft.ConcurrencyToken)).ShouldBeOk();
             await _p.PostAsync(await _p.Stock.GetAsync(draft.Id), _p.Clerk);
         }
-        var line = Assert.Single((await _p.ReadAsync(order.Id)).Lines);
-        Assert.Equal((0m, 0.0001m), (line.RemainingQty, line.RemainingBaseQty)); // nothing in cartons, a ten-thousandth of a piece
+    }
 
-        var open = (await _p.Clerk.PurchaseOrders.CreateReceiptAsync(order.Id)).ShouldBeProblem(HttpStatusCode.BadRequest);
-        Assert.Equal(Messages.QtyPositive, open.Detail);
+    [Fact]
+    public async Task A_line_received_in_full_with_a_rounding_step_left_in_base_units_is_not_copied_and_the_other_lines_still_are()
+    {
+        var carton = fixture.Reference.CartonUnitId;
+        var (done, open) = (await _p.NewProductAsync(customize: b => b.WithConversion(carton, 0.333333m)), await _p.NewProductAsync());
+        var order = await _p.ApprovedAsync((done.Id, 3m, 120m, carton), (open.Id, 5m, 4m, null));
+        await ReceivedByOneAsync(order, done.Id, carton);
+        var first = (await _p.ReadAsync(order.Id)).Lines[0];
+        Assert.Equal((0m, 0.0001m), (first.RemainingQty, first.RemainingBaseQty)); // the two figures differ by the rounding step
 
-        await fixture.Database.ExecuteAsync("UPDATE Product SET IsActive = 0 WHERE PublicId = @id", ("@id", product.Id));
-        var inactive = (await _p.Clerk.PurchaseOrders.CreateReceiptAsync(order.Id)).ShouldBeProblem(HttpStatusCode.BadRequest);
-        Assert.Equal(Messages.ProductInactive(product.Sku), inactive.Detail);
+        var receipt = await _p.ReceiptFromAsync(order);
+
+        var line = Assert.Single(receipt.Lines);
+        Assert.Equal((open.Id, 5m, (int?)2), (line.ProductId, line.Qty, line.PurchaseOrderLineNo));
+    }
+
+    /// <summary>An order left Approved by the old rule (it compared base quantities) has nothing to receive: the answer says so, the button is not offered, and it can be closed short.</summary>
+    [Fact]
+    public async Task An_order_left_open_with_only_a_rounding_step_has_nothing_to_receive_and_can_be_closed()
+    {
+        var carton = fixture.Reference.CartonUnitId;
+        var product = await _p.NewProductAsync(customize: b => b.WithConversion(carton, 0.333333m));
+        var order = await _p.ApprovedAsync((product.Id, 3m, 120m, carton));
+        await ReceivedByOneAsync(order, product.Id, carton);
+        await _p.SetStatusAsync(order, PurchaseOrderStatus.Approved);
+
+        var refused = (await _p.Clerk.PurchaseOrders.CreateReceiptAsync(order.Id)).ShouldBeProblem(HttpStatusCode.Conflict);
+
+        Assert.Equal(Messages.PurchaseOrderNothingToReceive(order.No), refused.Detail);
+        var read = await _p.ReadAsync(order.Id);
+        Assert.DoesNotContain(DocumentActions.Receive, read.AllowedActions);
+        (await _p.Admin.PurchaseOrders.CloseAsync(order.Id, "Everything has arrived", read.ConcurrencyToken)).ShouldBeOk();
     }
 }

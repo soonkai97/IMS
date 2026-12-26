@@ -229,8 +229,28 @@ public class PostLinkedReceiptTests(ApiFixture fixture) : IAsyncLifetime
         (await PostAsync(submitted)).ShouldBeOk();
     }
 
+    /// <summary>The twin of the sales delivery's test: a base quantity is a rounded product, so it decides nothing. Rounded up, the last receipt was refused as over; rounded down, the order never closed.</summary>
+    [Theory]
+    [InlineData("3", "1,1,1", "0.666667")]       // 3 x 0.6667 = 2.0001 against 2.0000
+    [InlineData("1.5", "0.5,0.5,0.5", "0.666667")] // 3 x 0.3333 = 0.9999 against 1.0000
+    [InlineData("3", "1,1,1", "0.333333")]
+    public async Task Receipts_that_add_up_to_the_order_in_its_own_unit_post_and_close_it_whatever_rounding_does_to_the_base_quantity(string ordered, string parts, string factor)
+    {
+        var carton = fixture.Reference.CartonUnitId;
+        var product = await _p.NewProductAsync(customize: b => b.WithConversion(carton, decimal.Parse(factor)));
+        var order = await _p.ApprovedAsync((product.Id, decimal.Parse(ordered), 24m, carton));
+        var receipts = new List<DocumentDto>();
+        foreach (var part in parts.Split(',')) receipts.Add(await SubmittedAsync(order, decimal.Parse(part), product, uomId: carton));
+
+        foreach (var receipt in receipts) await _p.Stock.CompleteAsync(receipt);
+
+        var read = await _p.ReadAsync(order.Id);
+        Assert.Equal((PurchaseOrderStatus.Closed, PurchaseOrderCloseKind.Received, 0m), (read.Status, read.CloseKind, read.Lines[0].RemainingQty));
+        Assert.Equal(decimal.Parse(ordered), read.Lines[0].ReceivedQty);
+    }
+
     [Fact]
-    public async Task An_over_receipt_in_cartons_is_judged_in_pieces_and_reported_in_cartons()
+    public async Task An_over_receipt_in_cartons_is_judged_and_reported_in_cartons()
     {
         var carton = (await _p.Admin.Units.CreateAsync(Unique.Code("CT"), "Carton")).Data<UomDto>();
         var product = await _p.NewProductAsync(customize: b => b.WithConversion(carton.Id, 12m));
@@ -239,7 +259,7 @@ public class PostLinkedReceiptTests(ApiFixture fixture) : IAsyncLifetime
         var second = await SubmittedAsync(order, 5m, product, uomId: carton.Id);
         await _p.Stock.CompleteAsync(first); // 72 pieces in
 
-        var refused = await PostAsync(second); // 5 cartons = 60 pieces, 48 left
+        var refused = await PostAsync(second); // 5 cartons, 4 left
 
         var problem = refused.ShouldBeProblem(HttpStatusCode.Conflict);
         Assert.Contains($"5 {carton.Code} is more than remains. Remaining 4 {carton.Code}", problem.Detail);
