@@ -10,14 +10,14 @@ Node 20+, no dependencies. Every script prints `ok` / `FAIL [area] label -> evid
    `Cors__Origins=http://localhost:4300`, `Logging__Directory=<folder outside the repository>`.
 2. Optional second instance in Production mode on 5961 (same database and key; `DataProtection__KeysPath`, `Storage__RootPath` and `Database__MigrateOnStartup=false` set; `Cors__Origins=https://ims.example.test`): used by `p7` for the error bodies, headers and "Swagger is not served" checks.
 3. Environment for the scripts: `RV_BASE` (default `http://127.0.0.1:5960`), `RV_PROD_BASE` (default `http://127.0.0.1:5961`), `RV_ADMIN_PW` and `RV_DEMO_PW` (the passwords of the seeded users, in `src/Ims.Api/appsettings.Development.json`; read them at run
-   time, never write them into a file you commit), `RV_JWT_KEY` (the `Jwt__Key` you started the API with: needed to mint tokens for the forged/expired-token probes), `RV_OUT` (scratch folder OUTSIDE the repository). The scripts create their own users with one made-up password (`PROBE_PW` in `lib.mjs`).
+   time, never write them into a file you commit), `RV_JWT_KEY` (the `Jwt__Key` you started the API with: needed to mint tokens for the forged/expired-token probes), `RV_OUT` (scratch folder OUTSIDE the repository), `RV_SQL_SERVER` and `RV_SQL_DB` (step 11 only; default `(localdb)\ImsDev` and `Ims_Dev`). The scripts create their own users with one made-up password (`PROBE_PW` in `lib.mjs`).
 4. The login limit is 20 per minute per address: `lib.mjs tokens()` caches the 16 fixture logins for 3 minutes and waits out a refused login; `p7` sleeps between its login-heavy steps (it runs about 7 minutes).
 
 ## Order
 
 | Step | Command | Covers |
 |---|---|---|
-| 0 | `node s0.mjs` | switches `purchasing` ON (remembers how they were), creates the `SEC-` roles, users, supplier, customer, products, `fixtures.json` |
+| 0 | `node s0.mjs` | needs a second warehouse with the code `QAW1` (on a new database create it first); switches `purchasing` ON (remembers how they were), creates the `SEC-` roles, users, supplier, customer, products, `fixtures.json` |
 | 1 | `node p1-authz.mjs` | area 1: every purchase-order endpoint x 11 caller kinds (five system roles, `po.read`-only, `document.post` without `po.read`, no rights, anonymous, forged role-claim token, expired), token abuse (alg none, wrong key/audience/issuer, tampered payload) |
 | 2 | `node p2-segregation.mjs` | area 2: self-approval (Administrator, Supervisor, Owner-like), tier routing and amount boundaries, cancel and close authority, the known editor-then-approver gap |
 | 3 | `node p3-cost.mjs` | area 3: callers without `cost.view` get JSON null and no money in raw bodies (order, list, receipt, documents, suggestions, audit log, triggers, `over_receipt` 409) and cannot set prices |
@@ -38,7 +38,7 @@ Node 20+, no dependencies. Every script prints `ok` / `FAIL [area] label -> evid
 
 - Only against your own throw-away API process and the development database; never a shared or production database.
 - Everything created is prefixed `SEC-` / `sec<4 characters>`; `z-cleanup.mjs` leaves nothing open, waiting or active. Ledger rows of reversed receipts and audit rows stay (they are history).
-- Step 11 needs `sqlcmd` and writes two columns of the two found purchase-order approval rules back by SQL, because turning the enable guard on needs the rules inactive and rules can only be saved while the module is on. It prints the rows before and after.
+- Step 11 runs SQL through `../run-sql.ps1` (Windows PowerShell; no `sqlcmd` or ODBC driver) and writes two columns of the two found purchase-order approval rules back by SQL, because turning the enable guard on needs the rules inactive and rules can only be saved while the module is on. It prints the rows before and after.
 - Do not run on a database where purchasing is in real use: the probes switch the module on and off.
 
 Note (2026-10-22, RA1): the `accounting` module, its export and the tax fields (`tin`, `sstRegNo`, `hsCode`, `sstCode`) were removed from the API. No probe here uses them any more (the export checks of `p5`, `p7` and `p9` were dropped in the review of #193); the report of the retest keeps its accounting findings as history.

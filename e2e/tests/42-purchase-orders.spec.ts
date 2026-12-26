@@ -598,6 +598,10 @@ test.describe('Purchase orders, real API', () => {
     await expect(
       page.getByRole('combobox', { name: /^Supplier/ }).locator('option:checked')
     ).toHaveText(data.supplier.name);
+    // The three lists load on their own: saving before the warehouse is in is refused as "required".
+    await expect(
+      page.getByRole('combobox', { name: /^Warehouse/ }).locator('option:checked')
+    ).toHaveText('Main warehouse');
     await expect(page.getByRole('spinbutton', { name: `Quantity of ${data.sku}` })).toHaveValue(
       '12'
     );

@@ -56,7 +56,8 @@ for (const [who, price, other] of [['admin', 6000, 'admin2'], ['supervisor', 600
   expect(2, 'Supervisor (not creator) cannot cancel a Clerk Draft', await act(T.supervisor, dr.id, 'cancel', {}), 403);
   expect(2, 'the creator cancels own Draft', await act(T.clerk, dr.id, 'cancel', {}), 200);
   const dr2 = (await newPo(T.clerk, F)).json;
-  expect(2, 'Administrator (modules.manage) cancels any Draft (designed, plan: departed creator)', await act(T.admin, dr2.id, 'cancel', {}), 200);
+  expect(2, 'cancelling a Draft someone else created needs a reason, also for the Administrator', await act(T.admin, dr2.id, 'cancel', {}), 400);
+  expect(2, 'Administrator (modules.manage) cancels any Draft with a reason (designed, plan: departed creator)', await act(T.admin, dr2.id, 'cancel', { reason: 'SEC departed creator' }), 200);
   const s = await sub('clerk', 6000);
   expect(2, 'another Clerk cannot cancel a Submitted order they did not submit', await act(T.clerk2, s.id, 'cancel', {}), 403);
   expect(2, 'the submitter cancels own Submitted order', await act(T.clerk, s.id, 'cancel', {}), 200);

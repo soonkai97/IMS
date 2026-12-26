@@ -1,12 +1,14 @@
 // Area 8: module and role administration. Two stages: `node p8-modules.mjs open` (purchasing ON, open orders exist) and `node p8-modules.mjs off` (after z-cleanup.mjs closed them: switches
 // both modules OFF, runs the module-off matrix, hidden grants, the enable guard, and restores the found approval rules by SQL because the guard cannot be undone through the API).
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { call, tokens, fx, forge, decode, expect, check, failures, useAdmin, PO, approvedPo, items, roleUser, sfx } from './lib.mjs';
 const stage = process.argv[2] ?? 'open';
 const F = fx(), T = await tokens(); useAdmin(T.admin);
 const mod = (tok, code, enabled, reason = 'SEC-PL2.11 retest') => call('PUT', `/api/modules/${code}`, tok, { enabled, reason });
 const codes = async () => new Set(JSON.stringify((await call('GET', '/api/permissions', T.admin)).json).match(/"(?:code|id)":"([a-z.]+)"/g)?.map((m) => m.split('"')[3]));
-const sql = (q) => execFileSync('sqlcmd', ['-S', '(localdb)\\ImsDev', '-d', 'Ims_Dev', '-E', '-W', '-h', '-1', '-s', ',', '-Q', `set nocount on; ${q}`], { encoding: 'utf8' }).trim();
+const sql = (q) => execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', fileURLToPath(new URL('../run-sql.ps1', import.meta.url)),
+  '-Server', process.env.RV_SQL_SERVER ?? '(localdb)\\ImsDev', '-Database', process.env.RV_SQL_DB ?? 'Ims_Dev'], { encoding: 'utf8', input: q }).trim();
 const ruleRows = () => sql("select Id, IsActive, isnull(convert(varchar(33),REC_REVDATE,126),'NULL'), isnull(convert(varchar(10),REC_REVISOR),'NULL') from ApprovalRule where DocType=5 order by Id").split(/\r?\n/).filter(Boolean).map((l) => l.split(','));
 
 if (stage === 'open') {

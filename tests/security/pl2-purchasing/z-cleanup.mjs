@@ -26,10 +26,10 @@ if (stage === 'orders') {
     const orders = (await pageAll(`${PO}?supplierId=${F.supplier}`)).filter((o) => !['Closed', 'Cancelled'].includes(o.status));
     for (const o of orders) {
       const g = (await call('GET', `${PO}/${o.id}`, T.admin)).json;
-      if (g.status === 'Submitted') { const who = g.submittedBy === 'admin' ? T.admin2 : T.admin; const a = await act(who, g.id, 'approve'); if (a.status !== 200) await act(asCreator(g.submittedBy), g.id, 'cancel', {}); continue; }
+      if (g.status === 'Submitted') { const who = g.submittedBy === 'admin' ? T.admin2 : T.admin; const a = await act(who, g.id, 'approve'); if (a.status !== 200) await act(asCreator(g.submittedBy), g.id, 'cancel', { reason: 'SEC retest cleanup' }); continue; }
       if (g.status === 'Approved') { for (const r of g.receipts.filter((x) => ['Draft', 'Submitted', 'Approved'].includes(x.status))) await docAct(T.admin, r.id, 'cancel', { reason: 'SEC retest cleanup' });
         const c = await act(T.admin, g.id, 'cancel', { reason: 'SEC retest cleanup' }); if (c.status !== 200 && g.lines.some((l) => l.receivedQty > 0)) await act(T.admin, g.id, 'close', { reason: 'SEC retest cleanup' }); continue; }
-      if (g.status === 'Draft') await act(T.admin, g.id, 'cancel', {});
+      if (g.status === 'Draft') await act(T.admin, g.id, 'cancel', { reason: 'SEC retest cleanup' });
     }
   }
   const sw = await sweepDocs(); // receipts that the order passes released or that were waiting behind an order

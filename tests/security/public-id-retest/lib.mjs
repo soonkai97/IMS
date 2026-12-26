@@ -39,7 +39,10 @@ export async function raw(method, path, { token, body, headers = {}, form, json 
 /** Sign in and return an access token. username is a demo account name or one created by setup. */
 export async function login(username, kind = 'demo') {
   const password = username === 'admin' ? PASSWORDS.admin : (kind === 'created' ? loadState().createdPassword : PASSWORDS.demo);
-  const r = await raw('POST', '/api/auth/login', { body: { username, password } });
+  const signIn = () => raw('POST', '/api/auth/login', { body: { username, password } });
+  let r = await signIn();
+  // The limit is 20 sign-ins a minute per address and the scripts run one after the other: wait it out instead of stopping halfway.
+  for (let i = 0; i < 2 && r.status === 429; i++) { await sleep(61_000); r = await signIn(); }
   if (r.status !== 200) throw new Error(`login ${username} -> ${r.status}`);
   return r.data.accessToken;
 }

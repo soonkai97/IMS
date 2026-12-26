@@ -81,12 +81,12 @@ for (const [name, actor, path, body] of bodyCases) {
   (groups[key] ??= []).push([name, r.status, normBody(r)]);
 }
 for (const [g, rows] of Object.entries(groups)) {
-  const wellFormed = rows.filter(([n]) => !/=(int|str)$/.test(n) && !/\[(int|str)\]$/.test(n));
+  const wellFormed = rows.filter(([n]) => !/=\[?(int|str|empty)\]?$/.test(n)); // the empty GUID says nothing about existence: it is "Choose a ..." by design (PID-07)
   const set = new Set(wellFormed.map(([, s, b]) => `${s}|${b.replace(/[0-9a-f-]{36}/g, '<g>')}`));
   if (set.size > 1) flags.push(`${g}: ${[...set].map((x) => x.slice(0, 110)).join('  //  ')}`);
 }
 
-// ---- 3. upload ownerId as a form field
+// ---- 3. upload ownerId as a form field (the Administrator sees every warehouse: nothing is out of scope there)
 const up = async (tok, type, ownerId) => {
   const f = new FormData(); f.append('ownerType', type); if (ownerId !== null) f.append('ownerId', ownerId); f.append('file', new Blob([pngBytes()], { type: 'image/png' }), 'x.png');
   return raw('POST', '/api/attachments', { token: tok, form: f });
@@ -97,7 +97,7 @@ for (const actor of ['staff', 'staff2', 'clerk', 'admin']) {
     const vv = { unknown: GUID(), empty: EMPTY, wrongKind: type === 'Document' ? I.p1 : D.wh1Draft.id, softDeleted: type === 'Document' ? I.goneDoc : I.goneProd, outOfScope: type === 'Document' ? (own2 ? D.wh1Posted.id : D.wh2Posted.id) : null, int: '1', neg: '-1', huge: '99999999999999999999', missing: null };
     const res = {};
     for (const [vn, val] of Object.entries(vv)) { if (vn === 'outOfScope' && !val) continue; const r = await up(T[actor], type, val); res[vn] = `${r.status} ${normBody(r).slice(0, 60)}`; }
-    const w = ['unknown', 'empty', 'wrongKind', 'softDeleted', 'outOfScope'].filter((x) => res[x]).map((x) => res[x].replace(/[0-9a-f-]{36}/g, '<g>'));
+    const w = ['unknown', 'wrongKind', 'softDeleted', ...(actor === 'admin' ? [] : ['outOfScope'])].filter((x) => res[x]).map((x) => res[x].replace(/[0-9a-f-]{36}/g, '<g>'));
     console.log(`${actor.padEnd(8)} upload ${type.padEnd(9)} well-formed ${new Set(w).size === 1 ? 'identical' : 'DIFFER'} -> ${w[0]} ; int -> ${res.int} ; missing -> ${res.missing}`);
     if (new Set(w).size > 1) flags.push(`upload ${actor} ${type}: ${JSON.stringify(res)}`);
   }

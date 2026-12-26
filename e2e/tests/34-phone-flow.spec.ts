@@ -76,7 +76,8 @@ test.describe('Phone QA: scroll, Submit & post, Edit and the empty-lines message
       await signIn('staff');
       const list = new DocumentListPage(page, 'receipts');
       await list.open();
-      await expect(page.getByRole('row').first()).toBeVisible();
+      // This list's own row, not just any: the rows of the page before are still there when the router scrolls a new page to its top.
+      await expect(page.getByRole('row').filter({ hasText: last })).toBeVisible();
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await expect.poll(() => scrollY(page)).toBeGreaterThan(400);
 
@@ -88,7 +89,7 @@ test.describe('Phone QA: scroll, Submit & post, Edit and the empty-lines message
 
       // A document opened from the bottom of a list: its title and back link are in view.
       await shell.nav.getByRole('link', { name: 'Receipts' }).click();
-      await expect(page.getByRole('row').first()).toBeVisible();
+      await expect(page.getByRole('row').filter({ hasText: last })).toBeVisible();
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await expect.poll(() => scrollY(page)).toBeGreaterThan(400);
       const row = page.getByRole('row').filter({ hasText: last });

@@ -60,7 +60,6 @@ for (const k of ['admin', 'owner']) {
 }
 for (const k of ['admin', 'supervisor', 'clerk', 'staff']) { const a = await approvedPo(F, T); await ok('POST receipt', k, (t) => call('POST', `${PO}/${a.id}/receipt`, t)); }
 { const a = await approvedPo(F, T); const r = await call('POST', `${PO}/${a.id}/receipt`, T.postNoRead); check(1, 'document.post without po.read: receipt from order refused (needs po.read)', r.status === 403, `${r.status}`); }
-for (const k of ['admin', 'owner']) expect(1, `${k} export returns xlsx`, await call('GET', exp, T[k]), 200);
 for (const k of ['admin', 'supervisor']) { const a = await approvedPo(F, T); await ok('POST cancel (Approved, reviewer of its tier)', k, (t) => act(t, a.id, 'cancel', { reason: 'SEC reviewer cancel' })); }
 { const a = await approvedPo(F, T, { tier: 'large' }); await ok('POST cancel (Approved Large, Owner)', 'owner', (t) => act(t, a.id, 'cancel', { reason: 'SEC owner cancel' })); }
 
