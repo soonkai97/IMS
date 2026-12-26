@@ -13,8 +13,7 @@ public sealed class SqlExceptionMapper : IExceptionMapper
 {
     public ProblemMapping? Map(Exception exception)
     {
-        var sql = exception as SqlException ?? (exception as Microsoft.EntityFrameworkCore.DbUpdateException)?.InnerException as SqlException
-                  ?? exception.InnerException as SqlException;
+        var sql = Find(exception);
         if (sql is null) return null;
 
         return sql.Number switch
@@ -29,6 +28,13 @@ public sealed class SqlExceptionMapper : IExceptionMapper
             _ => null
         };
     }
+
+    /// <summary>A server error carries its own number, so a real failure (a constraint, a missing object, a full log) is never taken for a cancellation.</summary>
+    public bool IsCancelledCall(Exception exception) =>
+        Find(exception) is { } sql && sql.Errors.Cast<SqlError>().All(e => e.Number == SqlErrors.ClientSide);
+
+    /// <summary>The SQL failure itself, or the one a save wrapped in its own exception.</summary>
+    private static SqlException? Find(Exception exception) => exception as SqlException ?? exception.InnerException as SqlException;
 
     /// <summary>HTTP status numbers, kept here so Infrastructure does not need an ASP.NET reference.</summary>
     private static class StatusCodes
