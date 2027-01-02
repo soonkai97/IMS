@@ -2142,3 +2142,8 @@
 - Test first: the loader and `AuthService` specs were red, then green; `e2e/tests/19-next-user.spec.ts` changes user in one tab on a slow connection.
 - Decisions others must respect: a store that keeps API data in a signal of its own (not a `QueryLoader`) listens to `KeptDataService.dropped$` or clears it when its page closes (`ImportStore` does the latter). Only `AuthService` calls `drop()`.
 - Open conflicts: none.
+
+### 2027-01-02 orchestrator -> fe-architect (web: known problems in development packages)
+- Produced: overrides for `glob` (^15.0.14, was 14), `minimatch` (^11.0.25) and `@isaacs/nonrecursive-glob-match` (^1.1.11, which nx pins lower), and `js-yaml` 3.16.1 in the lock file. `npm audit` (development packages included) went from 26 findings, one high, to 0. Production packages had none.
+- Decisions others must respect: `glob` is one major above what Jest asks for; only the test tools use it. Drop an override when its parent asks for a fixed version by itself.
+- Open conflicts: none.
