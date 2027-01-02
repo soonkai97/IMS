@@ -1,0 +1,7 @@
+# Single alerts of the weekly ZAP API scan that are accepted (.github/workflows/dast.yml). Format, tab separated, all six columns needed:
+#   <ZAP rule id> <TAB> <method> <TAB> <path> <TAB> <parameter> <TAB> <attack, exactly as in report.json> <TAB> <why this is a false positive>
+# An alert is accepted only when rule, method, path, parameter AND attack are the same. The rule stays on everywhere else, and another
+# attack on the same address (a real ../../etc/passwd) still fails the run. Prefer this file over an IGNORE in rules.tsv, which
+# switches a rule off for the whole API. Same rules as there: docs/security/dast.md section 4.
+6	POST	/api/units	code	units	ZAP sends the last part of the address as the value; "units" is a valid new unit code, so the 200 is the unit being created. The code is stored as text and never used as a file path
+6	POST	/api/warehouses	code	warehouses	ZAP sends the last part of the address as the value; "warehouses" is a valid new warehouse code, so the 200 is the warehouse being created. The code is stored as text and never used as a file path

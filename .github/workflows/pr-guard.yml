@@ -30,6 +30,8 @@ jobs:
           node-version: 20
       - name: Guard rule tests
         run: node --test scripts/guard
+      - name: Security scan gate tests
+        run: node --test .github/zap/high-risk-gate.test.mjs
       - name: Run guard
         # Untrusted values (title, branch name) reach the script only through environment variables.
         env:
