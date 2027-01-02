@@ -2136,14 +2136,14 @@
 - Decisions others must respect: a loader that serves several subjects checks `$loadedQuery`; it does not `reset()` on opening, because the kept rows are what lets Back return to the same place in a long list.
 - Open conflicts: none.
 
+### 2027-01-02 orchestrator -> fe-architect (web: known problems in development packages)
+- Produced: overrides for `glob` (^15.0.14, was 14), `minimatch` (^11.0.25) and `@isaacs/nonrecursive-glob-match` (^1.1.11, which nx pins lower), and `js-yaml` 3.16.1 in the lock file. `npm audit` (development packages included) went from 26 findings, one high, to 0. Production packages had none.
+- Decisions others must respect: `glob` is one major above what Jest asks for; only the test tools use it. Drop an override when its parent asks for a fixed version by itself.
+- Open conflicts: none.
+
 ### 2026-12-26 orchestrator -> fe-architect, security-engineer (web: the next user does not see the last user's rows)
 - Produced: `KeptDataService` (`@ims/utils`). Every `QueryLoader` forgets its data when `AuthService` calls `drop()`: once the sign-in page has opened after a sign-out, an expiry or a password change, and again at the next sign-in before the new user is known. Before, the stores outlived a sign-out in the same tab, and the next user saw the last user's rows until their own arrived. The server always answered with the right rows.
 - Also: `QueryLoader.reset()` now cancels a request on its way; its late answer could fill the loader again.
 - Test first: the loader and `AuthService` specs were red, then green; `e2e/tests/19-next-user.spec.ts` changes user in one tab on a slow connection.
 - Decisions others must respect: a store that keeps API data in a signal of its own (not a `QueryLoader`) listens to `KeptDataService.dropped$` or clears it when its page closes (`ImportStore` does the latter). Only `AuthService` calls `drop()`.
-- Open conflicts: none.
-
-### 2027-01-02 orchestrator -> fe-architect (web: known problems in development packages)
-- Produced: overrides for `glob` (^15.0.14, was 14), `minimatch` (^11.0.25) and `@isaacs/nonrecursive-glob-match` (^1.1.11, which nx pins lower), and `js-yaml` 3.16.1 in the lock file. `npm audit` (development packages included) went from 26 findings, one high, to 0. Production packages had none.
-- Decisions others must respect: `glob` is one major above what Jest asks for; only the test tools use it. Drop an override when its parent asks for a fixed version by itself.
 - Open conflicts: none.
