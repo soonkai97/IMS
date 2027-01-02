@@ -22,6 +22,10 @@ public static class ProblemResponses
         return pd;
     }
 
+    /// <summary>Writes the problem whatever the request accepts.</summary>
+    public static Task WriteAsync(HttpContext ctx, ProblemDetails pd, CancellationToken ct) =>
+        ctx.Response.WriteAsJsonAsync(pd, (System.Text.Json.JsonSerializerOptions?)null, ProblemJson, ct);
+
     /// <summary>The exception handler clears response headers, so the correlation id is set again on every error response.</summary>
     public static void StampCorrelationId(HttpContext ctx) => ctx.Response.Headers[HeaderNames.CorrelationId] = ctx.TraceIdentifier;
 
@@ -62,8 +66,7 @@ public static class ProblemResponses
         var pd = Create(http, StatusCodes.Status429TooManyRequests, Messages.TooManyRequestsTitle, Messages.TooManyRequests(seconds));
         pd.Extensions[ProblemExtensions.Code] = ProblemCodes.RateLimited;
         pd.Extensions[ProblemExtensions.RetryAfterSeconds] = seconds;
-        http.Response.ContentType = ProblemJson;
-        await http.Response.WriteAsJsonAsync(pd, (System.Text.Json.JsonSerializerOptions?)null, ProblemJson, ct);
+        await WriteAsync(http, pd, ct);
     }
 
     /// <summary>401, 403, 404 (no route) and similar statuses that leave the body empty get a ProblemDetails body.</summary>
@@ -79,7 +82,6 @@ public static class ProblemResponses
             _ => (Messages.RequestRejectedTitle, Messages.RequestRejectedGeneric)
         };
         StampCorrelationId(http);
-        http.Response.ContentType = ProblemJson;
-        await http.Response.WriteAsJsonAsync(Create(http, status, title, detail), (System.Text.Json.JsonSerializerOptions?)null, ProblemJson, http.RequestAborted);
+        await WriteAsync(http, Create(http, status, title, detail), http.RequestAborted);
     }
 }
