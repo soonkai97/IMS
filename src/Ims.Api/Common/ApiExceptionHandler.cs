@@ -76,7 +76,11 @@ public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> log, IProbl
                 pd.Extensions[ProblemExtensions.Errors] = ve.Errors;
                 break;
         }
-        return await problems.TryWriteAsync(new ProblemDetailsContext { HttpContext = ctx, ProblemDetails = pd, Exception = ex });
+        // The framework's writer refuses when Accept does not name JSON, and a request for a file (the web client's downloads) names only the file's type.
+        // Returning false then would send an empty answer and log the refusal as a crash, so the problem is written anyway.
+        if (!await problems.TryWriteAsync(new ProblemDetailsContext { HttpContext = ctx, ProblemDetails = pd, Exception = ex }))
+            await ProblemResponses.WriteAsync(ctx, pd, ct);
+        return true;
     }
 
     private Outcome Classify(Exception ex, HttpContext ctx)
