@@ -2129,6 +2129,12 @@
 - Decisions others must respect: (1) a cancelled call needs both the cancelled token and a failure with only client-side error numbers; never widen it to "the caller left". (2) The middleware runs twice on purpose: inside the request timeouts, and outside authentication and the module gate. (3) A new `IExceptionMapper` says which of its failures are cancelled calls.
 - Open conflicts: none.
 
+### 2027-01-02 orchestrator -> be-framework (api: a refused download says why)
+- Produced: `ApiExceptionHandler` writes the problem also when `Accept` names only a file type, which is what the web client sends for its six downloads (reports, templates, attachments). Before, the framework's writer refused, the caller got a bare "Bad Request" or "Not Found" without the sentence, and the refusal was logged as an unhandled exception (50 such lines in one ZAP scan).
+- Test first: `FileRequestProblemTests`, red without the fix.
+- Decisions others must respect: an exception handler that has set the status returns true; write a problem through `ProblemResponses.WriteAsync`.
+- Open conflicts: none.
+
 ### 2026-12-26 orchestrator -> fe-architect (web: a page shows only its own rows while it loads)
 - Produced: `QueryLoader.$loadedQuery` says which query `$data` answers. The receipts and issues list, the product stock page and the movements tab of a document show the kept data only when it is about their own subject. Before, on a slow connection, receipts stood under the title Issues, one product's stock under the next, and the movements of another document in the tab.
 - Also: "No stock for this product" is only said when an answer says so, not while the call runs or after it failed.
