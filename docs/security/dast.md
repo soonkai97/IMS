@@ -31,7 +31,7 @@ Scan scope is our own API inside the runner and nothing else. The scan is delibe
 ## 4. Accepting a finding (false positive or a risk the owner accepts)
 
 **One alert (prefer this).** Add a line to `.github/zap/accepted-alerts.tsv`: rule, method, path, parameter, attack and reason, tab separated.
-Everything must match exactly, so the rule stays on and another attack on the same address still fails the run. Copy the values from `report.json`.
+Everything must match exactly and ZAP must give no evidence, so the rule stays on and another attack on the same address still fails the run. Copy the values from `report.json`.
 
 **A whole rule**, only when it can never mean anything for this API. Edit `.github/zap/rules.tsv`, one line per rule, tab separated:
 

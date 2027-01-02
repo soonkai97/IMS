@@ -2146,5 +2146,5 @@
 ### 2027-01-02 orchestrator -> security-engineer (weekly ZAP scan: accept one exact alert, not a whole rule)
 - Produced: `.github/zap/high-risk-gate.mjs` and `.github/zap/accepted-alerts.tsv`. The scan had failed every week since at least 2026-11-24 on two low-confidence Path Traversal alerts (`POST /api/units` and `POST /api/warehouses`, field `code`): ZAP sent the last part of the address as the code, which is a valid new code. A scan that is always red hides a new finding.
 - Decisions others must respect: accept one alert by rule, method, path, parameter and attack together; `IGNORE` in `rules.tsv` is for a rule that can never mean anything here. Path Traversal stays on, also for attachments. An alert whose instances are not all in the report is never accepted.
-- Test first: `high-risk-gate.test.mjs` runs in the PR guard.
+- Test first: `high-risk-gate.test.mjs` runs in the PR guard. An independent security review (read only) approved both alerts and its four hardening points are in.
 - Open conflicts: none.

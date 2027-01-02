@@ -1,11 +1,13 @@
 // Fails the weekly ZAP scan on a high-risk alert that nobody has accepted (.github/workflows/dast.yml, docs/security/dast.md).
 //   node .github/zap/high-risk-gate.mjs zap-wrk/report.json
 // Accepted: a rule switched off for the whole API (IGNORE in rules.tsv), or one exact alert (accepted-alerts.tsv).
-import { readFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { readFileSync, realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const HIGH = '3';
 const ACCEPTED_COLUMNS = 6;
+/** The API under scan (DAST_PORT in dast.yml). */
+const SCANNED_API = 'http://localhost:5199';
 
 function rows(text) {
   return text
@@ -37,15 +39,16 @@ function isComplete(alert) {
   return listed > 0 && Number(alert.count) === listed && alert.systemic !== true;
 }
 
+/** The address is compared as text: a parsed one would hide a detour (`/x/../units`). Evidence means ZAP saw something leak. */
 function isAccepted(alert, instance, accepted) {
-  const url = new URL(instance.uri);
   return accepted.some(
     entry =>
       entry.rule === alert.pluginid &&
       entry.method === instance.method &&
-      entry.path === url.pathname + url.search &&
+      instance.uri === SCANNED_API + entry.path &&
       entry.param === instance.param &&
-      entry.attack === instance.attack
+      entry.attack === instance.attack &&
+      instance.evidence === ''
   );
 }
 
@@ -66,6 +69,14 @@ export function openHighRisks(report, ignoredRules, accepted) {
     .filter(alert => !alert.isComplete || alert.instances.length > 0);
 }
 
+/** Report text for the job log: on one line, and without the marks the runner reads as a command (`::x::`, `##[x]`). */
+export function oneLine(text) {
+  return String(text)
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/::/g, ': :')
+    .replace(/##\[/g, '## [');
+}
+
 function main(reportPath) {
   const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
   const report = JSON.parse(readFileSync(reportPath, 'utf8'));
@@ -75,10 +86,9 @@ function main(reportPath) {
     parseAcceptedAlerts(read('./accepted-alerts.tsv'))
   );
   for (const alert of open) {
-    console.log(`HIGH  ${alert.rule}  ${alert.name}  (${alert.instances.length} instance(s) not accepted)`);
-    for (const { method, uri, param, attack } of alert.instances) {
-      // JSON keeps an attack with line breaks on one line, so it cannot write a workflow command into the log.
-      console.log(`      ${JSON.stringify({ method, uri, param, attack })}`);
+    console.log(`HIGH  ${oneLine(alert.rule)}  ${oneLine(alert.name)}  (${alert.instances.length} instance(s) not accepted)`);
+    for (const { method, uri, param, attack, evidence } of alert.instances) {
+      console.log(`      ${oneLine(JSON.stringify({ method, uri, param, attack, evidence }))}`);
     }
     if (!alert.isComplete) {
       console.log('      The report does not list every instance, so none of them can be accepted.');
@@ -90,7 +100,7 @@ function main(reportPath) {
     byRisk.set(riskdesc, (byRisk.get(riskdesc) ?? 0) + 1);
   }
   for (const [risk, count] of byRisk) {
-    console.log(`${risk}: ${count}`);
+    console.log(`${oneLine(risk)}: ${count}`);
   }
   if (open.length > 0) {
     console.log('High-risk alerts found. See the report artifact and docs/security/dast.md.');
@@ -98,6 +108,7 @@ function main(reportPath) {
   }
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Real paths: through a symlink the two would differ, and the gate would pass without having looked.
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   main(process.argv[2]);
 }

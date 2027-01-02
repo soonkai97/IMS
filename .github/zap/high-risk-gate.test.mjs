@@ -1,18 +1,19 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { openHighRisks, parseAcceptedAlerts, parseIgnoredRules } from './high-risk-gate.mjs';
+import { oneLine, openHighRisks, parseAcceptedAlerts, parseIgnoredRules } from './high-risk-gate.mjs';
 
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
 const accepted = parseAcceptedAlerts(read('./accepted-alerts.tsv'));
 const ignored = parseIgnoredRules(read('./rules.tsv'));
 
-const UNITS = { uri: 'http://localhost:5199/api/units', method: 'POST', param: 'code', attack: 'units' };
+const UNITS = { uri: 'http://localhost:5199/api/units', method: 'POST', param: 'code', attack: 'units', evidence: '' };
 const WAREHOUSES = {
   uri: 'http://localhost:5199/api/warehouses',
   method: 'POST',
   param: 'code',
-  attack: 'warehouses'
+  attack: 'warehouses',
+  evidence: ''
 };
 
 function report(instances, alert = {}) {
@@ -30,6 +31,11 @@ for (const [what, change] of [
   ['a real traversal attack on the same field', { attack: '../../../../etc/passwd' }],
   ['the same attack on another address', { uri: 'http://localhost:5199/api/attachments' }],
   ['a longer address', { uri: 'http://localhost:5199/api/units/1' }],
+  ['an address with a detour', { uri: 'http://localhost:5199/api/attachments/../units' }],
+  ['an address with a fragment', { uri: 'http://localhost:5199/api/units#/../x' }],
+  ['another host', { uri: 'http://evil.example/api/units' }],
+  ['evidence of a leaked file', { evidence: 'root:x:0:0' }],
+  ['no evidence field at all', { evidence: undefined }],
   ['another field', { param: 'name' }],
   ['another method', { method: 'PUT' }]
 ]) {
@@ -48,6 +54,14 @@ test('instances the report left out cannot be checked, so they fail', () => {
   assert.equal(open(report([UNITS], { count: '7' })).length, 1);
   assert.equal(open(report([UNITS], { systemic: true })).length, 1);
   assert.equal(open(report([], { count: '0' })).length, 1);
+});
+
+test('text of the report cannot write a runner command into the log', () => {
+  for (const text of ['N\n::error::pwn', 'x ##[error]pwn', 'a\r::stop-commands::t']) {
+    const line = oneLine(text);
+    assert.doesNotMatch(line, /[\r\n]|##\[|::/);
+  }
+  assert.equal(oneLine('Path Traversal'), 'Path Traversal');
 });
 
 test('only high risk counts, and a rule switched off in rules.tsv does not', () => {
