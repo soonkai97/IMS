@@ -121,14 +121,8 @@ jobs:
 
       - name: Fail on high-risk alerts
         run: |
-          # Accepted findings are the rules set to IGNORE in .github/zap/rules.tsv; they never fail the run.
-          accepted=$(awk -F'\t' '$1 !~ /^#/ && $2 == "IGNORE" { print $1 }' .github/zap/rules.tsv | jq -R . | jq -s .)
-          jq -r --argjson accepted "$accepted" '
-            [.site[]?.alerts[]? | select(.riskcode == "3") | select(.pluginid as $id | $accepted | index($id) | not)]
-            | .[] | "HIGH  \(.pluginid)  \(.name)  (\(.instances | length) instance(s))"' zap-wrk/report.json | tee high.txt
-          echo "---- alerts by risk (all rules) ----"
-          jq -r '[.site[]?.alerts[]?] | group_by(.riskdesc) | .[] | "\(.[0].riskdesc): \(length)"' zap-wrk/report.json
-          if [ -s high.txt ]; then echo "High-risk alerts found. See the report artifact and docs/security/dast.md."; exit 1; fi
+          # Accepted: the rules set to IGNORE in .github/zap/rules.tsv and the exact alerts in .github/zap/accepted-alerts.tsv.
+          node .github/zap/high-risk-gate.mjs zap-wrk/report.json
 
       - name: Upload the reports and the API log
         if: always()

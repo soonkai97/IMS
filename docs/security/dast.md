@@ -1,6 +1,6 @@
 # DAST: weekly OWASP ZAP scan of our own API
 
-Workflow: `.github/workflows/dast.yml`. Accepted findings: `.github/zap/rules.tsv`. It runs only on a weekly schedule (Tuesday 02:41 UTC) and by hand
+Workflow: `.github/workflows/dast.yml`. Accepted findings: `.github/zap/accepted-alerts.tsv` (one exact alert) and `.github/zap/rules.tsv` (a whole rule). It runs only on a weekly schedule (Tuesday 02:41 UTC) and by hand
 (Actions, DAST, Run workflow). It never runs on pull requests: an active scan sends thousands of hostile requests and takes up to an hour.
 
 ## 1. What it does
@@ -9,7 +9,7 @@ Workflow: `.github/workflows/dast.yml`. Accepted findings: `.github/zap/rules.ts
 2. Signs in as the demo admin with `curl`, masks the access token in the log and gives it to ZAP.
 3. Runs the **ZAP API scan** (`zap-api-scan.py`, image `ghcr.io/zaproxy/zaproxy:2.17.0` pinned by digest) with `--network host` against the live OpenAPI document. ZAP imports every operation, runs the passive rules and an **active scan** of each one, with the bearer token added to every request by a small hook (`zap.replacer`). Authenticated scanning means ZAP reaches the endpoints behind authorization, including the writing ones; the data is disposable.
 4. Uploads `report.html`, `report.md`, `report.json` and the API log as the artifact `zap-api-scan` (30 days).
-5. **Fails the run only on high-risk alerts** (ZAP risk code 3) that are not accepted in `rules.tsv`. Medium, low and informational alerts are in the report and counted in the job log, never a failure. A ZAP error (exit code 3 or more, no report) also fails.
+5. **Fails the run only on high-risk alerts** (ZAP risk code 3) that are not accepted (section 4); the check is `.github/zap/high-risk-gate.mjs`. Medium, low and informational alerts are in the report and counted in the job log, never a failure. A ZAP error (exit code 3 or more, no report) also fails.
 
 Scan scope is our own API inside the runner and nothing else. The scan is deliberately not pointed at any deployed environment.
 
@@ -24,13 +24,16 @@ Scan scope is our own API inside the runner and nothing else. The scan is delibe
 
 ## 3. Reading the result
 
-- Job log: the lines `HIGH  <rule id>  <name>` and a count per risk level.
+- Job log: the lines `HIGH  <rule id>  <name>`, under each the address, parameter and attack, and a count per risk level.
 - Artifact `zap-api-scan`: `report.html` for people, `report.json` for tools. Each alert lists the URL, method, parameter, attack and evidence.
 - A weekly red run means a new high-risk alert or an infrastructure problem (SQL container, ZAP image pull). Look at the failing step.
 
 ## 4. Accepting a finding (false positive or a risk the owner accepts)
 
-Edit `.github/zap/rules.tsv`, one line per rule, tab separated:
+**One alert (prefer this).** Add a line to `.github/zap/accepted-alerts.tsv`: rule, method, path, parameter, attack and reason, tab separated.
+Everything must match exactly and ZAP must give no evidence, so the rule stays on and another attack on the same address still fails the run. Copy the values from `report.json`.
+
+**A whole rule**, only when it can never mean anything for this API. Edit `.github/zap/rules.tsv`, one line per rule, tab separated:
 
 ```
 <ZAP rule id>	IGNORE	<why this is accepted>
